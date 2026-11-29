@@ -2,6 +2,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { navigate } from '../lib/router.js';
 import { toggleTheme } from './Nav.jsx';
+import { warmLightPages } from '../pages/index.js';
 
 const Palette = lazy(() => import('./Palette.jsx'));
 const Terminal = lazy(() => import('./Terminal.jsx'));
@@ -93,6 +94,9 @@ export default function Keys() {
         return navigate(page);
       }
       armed = key === 'g' ? event.timeStamp : -Infinity;
+      // `g` announces a page change: fetch the small route chunks while the
+      // second key is on its way, so the swap does not wait on a download.
+      if (key === 'g') warmLightPages();
 
       if (event.key === '?') setOpen((was) => !was);
       else if (event.key === '`') {

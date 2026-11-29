@@ -92,10 +92,15 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
       >
         <div className="gl-profile">
           {profile?.avatar_url ? (
-            <a href={href} {...EXTERNAL} className="gl-avatar-link">
+            <a
+              href={href}
+              {...EXTERNAL}
+              className="gl-avatar-link"
+              aria-label={`${profile.name || username} on GitLab`}
+            >
               <LazyImage
                 src={cardImage(profile.avatar_url, AVATAR, origin === 'direct')}
-                alt={username}
+                alt=""
                 width={AVATAR}
                 height={AVATAR}
                 className="gl-avatar"
@@ -108,7 +113,12 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
           )}
           <div className="gl-ident">
             <span className="gl-profile-label">Public profile</span>
-            <a href={href} {...EXTERNAL} className="gl-name">
+            <a
+              href={href}
+              {...EXTERNAL}
+              className="gl-name"
+              aria-label={`${profile?.name || username} on GitLab`}
+            >
               {profile?.name || username}
             </a>
             <div className="gl-handle">@{profile?.username || username}</div>

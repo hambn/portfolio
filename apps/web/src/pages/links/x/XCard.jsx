@@ -107,7 +107,7 @@ function XProfile({ username, apiEndpoint }) {
                 </svg>
               )}
             </a>
-            <a href={href} {...EXTERNAL} className="x-follow">
+            <a href={href} {...EXTERNAL} className="x-follow" aria-label="Follow on X">
               <svg viewBox="0 0 24 24" fill="currentColor" width={13} height={13}>
                 <path d={X_ICON} />
               </svg>

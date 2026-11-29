@@ -322,7 +322,11 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
             </ExternalLink>
             <div className="sp-profile-copy">
               <span className="sp-eyebrow">Public profile</span>
-              <ExternalLink className="sp-profile-name" href={href}>
+              <ExternalLink
+                className="sp-profile-name"
+                href={href}
+                aria-label={`${profile.display_name || userId} on Spotify`}
+              >
                 {profile.display_name || userId}
               </ExternalLink>
               <div className="sp-profile-meta">

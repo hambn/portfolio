@@ -679,9 +679,10 @@ for (const { metadata, ogRel, oembedRel } of routeEntries) {
           ]
             .filter(Boolean)
             .join('\n')
-        : metadata.page === 'links' && links.discord?.apiEndpoint
-          ? `  <link rel="preload" as="image" href="${esc(`${API_BASE}/discord/avatar`)}" fetchpriority="high" />`
-          : '',
+        : // No image preload on /links: the Discord avatar's URL depends on
+          // whether the Lanyard socket or the API answers first, so a guessed
+          // preload often went unused while competing with first paint.
+          '',
       jsonLd: JSON.stringify(
         pageGraph(
           metadata,
@@ -943,9 +944,14 @@ const ardManifest = {
     },
   ],
 };
-// Write to /ard.json (and advertise via <link rel="ard"> on every page) because
-// Cloudflare Workers Static Assets ignores dot-directories like .well-known/.
-writeFileSync(join(dist, 'ard.json'), `${JSON.stringify(ardManifest, null, 2)}\n`);
+// Served at /ard.json (advertised with <link rel="ard"> on every page) and at
+// the standard /.well-known/ard.json. Wrangler uploads .well-known/; the deploy
+// workflow's artifact upload must keep hidden files (include-hidden-files) or
+// that copy is silently dropped.
+const ardJson = `${JSON.stringify(ardManifest, null, 2)}\n`;
+writeFileSync(join(dist, 'ard.json'), ardJson);
+mkdirSync(join(dist, '.well-known'), { recursive: true });
+writeFileSync(join(dist, '.well-known', 'ard.json'), ardJson);
 
 // Emit the full HTTP Content-Security-Policy (including inline script hashes
 // and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.
@@ -976,7 +982,9 @@ writeFileSync(
 // robots.txt — everything is open to every crawler. The AI crawlers and
 // assistants are named as well: several of them only treat a site as opted in
 // when their own token appears, and it documents the intent for the rest.
-// The Sitemap line stays on the same origin as everything else.
+// The Sitemap line stays on the same origin as everything else. No
+// `Agentmap:` line: crawlers reject unknown directives, and agents already find
+// the ARD manifest through rel="ard" and /.well-known/ard.json.
 const AI_AGENTS = [
   'GPTBot',
   'OAI-SearchBot',

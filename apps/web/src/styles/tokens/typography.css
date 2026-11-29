@@ -5,10 +5,13 @@
   /* ── Font families ──
    * After the webfont come stand-ins with the same 0.6em advance, so text set
    * before the font arrives (or without it) wraps where it will end up:
-   * 'JetBrains Mono Fallback' is Consolas scaled to that width (fonts.css),
-   * Menlo is macOS, DejaVu and Liberation are Linux. */
+   * 'JetBrains Mono Fallback' is Consolas or DejaVu/Liberation scaled to that
+   * width (fonts.css), Menlo is macOS. The fallback face goes before a locally
+   * installed 'JetBrains Mono': on Linux and Windows the installed copy is
+   * hinted to whole-pixel advances the webfont does not use, so swapping from
+   * it moves line breaks (a measured CLS of 0.03 on the home page). */
   --font-mono:
-    'JetBrains Mono Variable', 'JetBrains Mono', 'JetBrains Mono Fallback', 'Menlo',
+    'JetBrains Mono Variable', 'JetBrains Mono Fallback', 'JetBrains Mono', 'Menlo',
     'DejaVu Sans Mono', 'Liberation Mono', 'Courier New', monospace;
   --font-code: var(--font-mono);
 

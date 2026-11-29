@@ -105,11 +105,11 @@ function StFavorite({ game }) {
   return (
     <div className="st-favorite">
       {(game.images?.hero || game.images?.header) && (
-        <a href={href} {...EXTERNAL} className="st-hero-link">
+        <a href={href} {...EXTERNAL} className="st-hero-link" aria-label={game.name}>
           <LazyImage
             className="st-hero-img"
             src={mediaUrl(game.images.hero || game.images.header)}
-            alt={game.name}
+            alt=""
             width={game.images.hero ? HERO_W : HEADER_W}
             height={game.images.hero ? HERO_H : HEADER_H}
           />
@@ -203,10 +203,15 @@ function StProfile({ data, profileUrl }) {
   return (
     <div className="st-profile" data-status={status}>
       {data.avatar?.large ? (
-        <a href={profileUrl} {...EXTERNAL} className="st-avatar-link">
+        <a
+          href={profileUrl}
+          {...EXTERNAL}
+          className="st-avatar-link"
+          aria-label={`${data.displayName} on Steam`}
+        >
           <LazyImage
             src={mediaUrl(data.avatar.large)}
-            alt={data.displayName}
+            alt=""
             width={88}
             height={88}
             className="st-avatar"
@@ -220,7 +225,14 @@ function StProfile({ data, profileUrl }) {
 
       <div className="st-profile-main">
         <div className="st-name-row">
-          <a href={profileUrl} {...EXTERNAL} className="st-name">
+          {/* Named for the service as well as the person, so it reads apart
+              from the other cards' profile links that carry the same handle. */}
+          <a
+            href={profileUrl}
+            {...EXTERNAL}
+            className="st-name"
+            aria-label={`${data.displayName} on Steam`}
+          >
             {data.displayName}
           </a>
           <span className="st-presence">
