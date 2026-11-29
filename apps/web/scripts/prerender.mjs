@@ -400,7 +400,7 @@ function page({
     oembedUrl
       ? `  <link rel="alternate" type="application/json+oembed" title="${esc(title)}" href="${esc(oembedUrl)}" />`
       : '',
-    `  <link rel="ard" href="${esc(`${siteRoot}/.well-known/ard.json`)}" />`,
+    `  <link rel="ard" href="${esc(`${siteRoot}/ard.json`)}" />`,
     `  <meta name="robots" content="${notFound ? 'noindex' : INDEX_ROBOTS}" />`,
     routeRest,
     extraHead,
@@ -943,8 +943,9 @@ const ardManifest = {
     },
   ],
 };
-mkdirSync(join(dist, '.well-known'), { recursive: true });
-writeFileSync(join(dist, '.well-known', 'ard.json'), `${JSON.stringify(ardManifest, null, 2)}\n`);
+// Write to /ard.json (and advertise via <link rel="ard"> on every page) because
+// Cloudflare Workers Static Assets ignores dot-directories like .well-known/.
+writeFileSync(join(dist, 'ard.json'), `${JSON.stringify(ardManifest, null, 2)}\n`);
 
 // Emit the full HTTP Content-Security-Policy (including inline script hashes
 // and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.
@@ -1005,7 +1006,6 @@ writeFileSync(
     'Allow: /',
     '',
     `Sitemap: ${siteRoot}/sitemap.xml`,
-    `Agentmap: ${siteRoot}/.well-known/ard.json`,
     '',
   ].join('\n'),
 );

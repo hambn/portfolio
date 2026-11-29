@@ -4,7 +4,7 @@
 // loading="lazy" uses a 2500px threshold.
 import React, { useEffect, useRef, useState } from 'react';
 
-const MARGIN_PX = 250;
+const MARGIN_PX = 100;
 
 export default function LazyImage({
   src,
@@ -70,7 +70,16 @@ export default function LazyImage({
       width && height
         ? { display: 'block', aspectRatio: `${width} / ${height}`, ...style }
         : { display: 'block', ...style };
-    return <span ref={ref} className={className} style={placeholderStyle} aria-hidden="true" />;
+    return (
+      <span
+        ref={ref}
+        className={className}
+        style={placeholderStyle}
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : 'true'}
+      />
+    );
   }
 
   return (
