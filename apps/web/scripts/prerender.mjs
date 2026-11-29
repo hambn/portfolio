@@ -401,6 +401,7 @@ function page({
       ? `  <link rel="alternate" type="application/json+oembed" title="${esc(title)}" href="${esc(oembedUrl)}" />`
       : '',
     `  <link rel="ard" href="${esc(`${siteRoot}/ard.json`)}" />`,
+    `  <link rel="ai-catalog" href="${esc(`${siteRoot}/ai-catalog.json`)}" />`,
     `  <meta name="robots" content="${notFound ? 'noindex' : INDEX_ROBOTS}" />`,
     routeRest,
     extraHead,
@@ -703,6 +704,8 @@ const redirectRules = [
   '# Common route aliases',
   `${BASE}/blogs ${BASE}/blog/ 301`,
   `${BASE}/blogs/ ${BASE}/blog/ 301`,
+  `${BASE}/.well-known/ard.json ${BASE}/ard.json 301`,
+  `${BASE}/.well-known/ai-catalog.json ${BASE}/ai-catalog.json 301`,
   '',
   '# External link short-URLs — HTTP 302 so unfurlers fetch the destination site embed.',
 ];
@@ -899,6 +902,11 @@ writeFileSync(
 // discover and validate this domain's machine-readable content resources.
 const ardUpdatedAt = new Date().toISOString();
 const ardManifest = {
+  specVersion: '1.0',
+  host: {
+    displayName: profile.name,
+    identifier: ogHost,
+  },
   entries: [
     {
       identifier: `urn:air:${ogHost}:content:llms-index`,
@@ -944,14 +952,17 @@ const ardManifest = {
     },
   ],
 };
-// Served at /ard.json (advertised with <link rel="ard"> on every page) and at
-// the standard /.well-known/ard.json. Wrangler uploads .well-known/; the deploy
-// workflow's artifact upload must keep hidden files (include-hidden-files) or
-// that copy is silently dropped.
+// Served at /ard.json and /ai-catalog.json (advertised with <link rel="ard">
+// and <link rel="ai-catalog"> for Lighthouse 13.6+ and 13.5 compatibility) as
+// well as /.well-known/ard.json and /.well-known/ai-catalog.json. Wrangler
+// uploads .well-known/; the deploy workflow's artifact upload must keep hidden
+// files (include-hidden-files) or those copies are silently dropped.
 const ardJson = `${JSON.stringify(ardManifest, null, 2)}\n`;
 writeFileSync(join(dist, 'ard.json'), ardJson);
+writeFileSync(join(dist, 'ai-catalog.json'), ardJson);
 mkdirSync(join(dist, '.well-known'), { recursive: true });
 writeFileSync(join(dist, '.well-known', 'ard.json'), ardJson);
+writeFileSync(join(dist, '.well-known', 'ai-catalog.json'), ardJson);
 
 // Emit the full HTTP Content-Security-Policy (including inline script hashes
 // and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.

@@ -155,13 +155,17 @@ test('feeds and crawler hints respect the deployment base', () => {
   assert.ok(headers.includes('Cache-Control: public, max-age=31536000, immutable'));
   const ard = JSON.parse(read('ard.json'));
   assert.ok(Array.isArray(ard.entries) && ard.entries.length >= 3);
-  // Agents find the manifest through rel="ard" and the well-known path. An
-  // `Agentmap:` line in robots.txt is an unknown directive to search engines
-  // (Lighthouse's robots-txt audit fails on it), so it must stay out.
+  // Agents find the manifest through rel="ard", rel="ai-catalog" (Lighthouse
+  // 13.5), and the well-known paths. An `Agentmap:` line in robots.txt is an
+  // unknown directive to search engines (Lighthouse's robots-txt audit fails
+  // on it), so it must stay out.
   assert.ok(!/^Agentmap:/im.test(read('robots.txt')));
   assert.ok(read('index.html').includes(`rel="ard" href="${root}/ard.json"`));
-  // The standard discovery location carries the same manifest.
+  assert.ok(read('index.html').includes(`rel="ai-catalog" href="${root}/ai-catalog.json"`));
+  // Standard well-known and legacy ai-catalog locations carry the same manifest.
   assert.equal(read('.well-known/ard.json'), read('ard.json'));
+  assert.equal(read('ai-catalog.json'), read('ard.json'));
+  assert.equal(read('.well-known/ai-catalog.json'), read('ard.json'));
   // A not-found page claims no URL and describes no entity.
   assert.match(notFound, /<title>not found — /);
   assert.ok(!notFound.includes('rel="canonical"'));
