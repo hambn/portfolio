@@ -14,11 +14,54 @@ const STEAM_STATUS = [
   'Looking to Play',
 ];
 
-function steamGameImages(appid: string | number) {
-  const base = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}`;
+const STEAM_HEADER_BASE = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
+
+async function probeImage(services: Services, url: string): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(services, url, { method: 'HEAD' });
+    await res.body?.cancel();
+    if (!res.ok) return false;
+    const type = res.headers.get('Content-Type') || '';
+    return !/text\/html/i.test(type);
+  } catch {
+    return false;
+  }
+}
+
+async function fetchStoreHeader(
+  services: Services,
+  appid: string | number,
+): Promise<string | null> {
+  try {
+    const url = `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(String(appid))}&filters=basic`;
+    const res = await fetchWithTimeout(services, url);
+    if (!res.ok) {
+      await res.body?.cancel();
+      return null;
+    }
+    const body = (await res.json()) as Record<
+      string,
+      { success?: boolean; data?: { header_image?: unknown } }
+    >;
+    const header = body?.[String(appid)]?.data?.header_image;
+    return typeof header === 'string' && header.startsWith('https://') ? header : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveGameImages(services: Services, appid: string | number) {
+  const base = `${STEAM_HEADER_BASE}/${appid}`;
+  const defaultHeader = `${base}/header.jpg`;
+  const defaultHero = `${base}/library_hero.jpg`;
+  const [hasHeader, hasHero] = await Promise.all([
+    probeImage(services, defaultHeader),
+    probeImage(services, defaultHero),
+  ]);
+  const header = hasHeader ? defaultHeader : await fetchStoreHeader(services, appid);
   return {
-    header: `${base}/header.jpg`,
-    hero: `${base}/library_hero.jpg`,
+    header,
+    hero: hasHero ? defaultHero : null,
   };
 }
 
@@ -87,8 +130,23 @@ export async function handle(request: Request, services: Services) {
     const recentGames = recentData?.response?.games ?? [];
 
     const favoriteRaw = [...allGames].sort((a, b) => b.playtime_forever - a.playtime_forever)[0];
+    const appIds = [
+      ...new Set(
+        [player.gameid, favoriteRaw?.appid, ...recentGames.map((g) => g.appid)].filter(
+          (id): id is string | number => id != null,
+        ),
+      ),
+    ];
+    const imageMap = new Map(
+      await Promise.all(
+        appIds.map(async (id) => [String(id), await resolveGameImages(services, id)] as const),
+      ),
+    );
+    const imagesFor = (id: string | number) =>
+      imageMap.get(String(id)) ?? { header: null, hero: null };
+
     const currentGame = player.gameid
-      ? { appid: player.gameid, name: player.gameextrainfo, images: steamGameImages(player.gameid) }
+      ? { appid: player.gameid, name: player.gameextrainfo, images: imagesFor(player.gameid) }
       : null;
 
     return json(
@@ -112,7 +170,7 @@ export async function handle(request: Request, services: Services) {
               appid: favoriteRaw.appid,
               name: favoriteRaw.name,
               playtime_hours: +(favoriteRaw.playtime_forever / 60).toFixed(1),
-              images: steamGameImages(favoriteRaw.appid),
+              images: imagesFor(favoriteRaw.appid),
             }
           : null,
         recentActivity: recentGames.map((g) => ({
@@ -120,7 +178,7 @@ export async function handle(request: Request, services: Services) {
           name: g.name,
           playtime_2weeks_hours: +(g.playtime_2weeks / 60).toFixed(1),
           playtime_total_hours: +(g.playtime_forever / 60).toFixed(1),
-          images: steamGameImages(g.appid),
+          images: imagesFor(g.appid),
         })),
       },
       200,

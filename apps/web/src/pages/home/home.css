@@ -379,9 +379,7 @@
 .git-graph g,
 .git-graph path,
 .git-graph circle {
-  transition:
-    opacity 200ms var(--ease-default),
-    stroke-width 160ms var(--ease-default);
+  transition: opacity 200ms var(--ease-default);
 }
 .git-graph g.is-active .git-lane {
   stroke-width: 2.6;

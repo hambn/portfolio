@@ -36,6 +36,8 @@ export function useIsland(barRef, islandRef) {
     let merge = 0;
     let speed = 0;
 
+    // Read initial sticky offset before mutating DOM attributes to avoid forced reflow.
+    stick = parseFloat(getComputedStyle(bar).top) || 0;
     nav.setAttribute('data-island', '');
     bar.setAttribute('data-surface', '');
 
@@ -134,7 +136,7 @@ export function useIsland(barRef, islandRef) {
       schedule();
     };
 
-    onResize();
+    schedule();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', onResize);
     // Redraw immediately when content above the jump bar changes height

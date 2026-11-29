@@ -223,6 +223,39 @@ test('Steam and Discord payloads retain their fields and serve local artwork', a
   assert.equal(discord.avatar, '/api/discord/avatar');
 });
 
+test('Steam falls back to store appdetails header when CDN artwork returns 404', async () => {
+  const hashedHeader =
+    'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4262460/abc/header.jpg';
+  const services = testServices({
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.includes('GetPlayerSummaries'))
+        return Response.json({
+          response: { players: [{ personaname: 'test', personastate: 0 }] },
+        });
+      if (url.includes('GetSteamLevel')) return Response.json({ response: { player_level: 5 } });
+      if (url.includes('GetRecentlyPlayedGames'))
+        return Response.json({
+          response: {
+            games: [{ appid: 4262460, name: 'ROB RUN', playtime_2weeks: 60, playtime_forever: 60 }],
+          },
+        });
+      if (url.includes('GetOwnedGames')) return Response.json({ response: { games: [] } });
+      if (url.includes('cdn.cloudflare.steamstatic.com'))
+        return new Response('not found', { status: 404 });
+      if (url.includes('appdetails'))
+        return Response.json({
+          '4262460': { success: true, data: { header_image: hashedHeader } },
+        });
+      return new Response('nope', { status: 404 });
+    },
+  });
+  const steam = await (await handleRequest(request('/steam'), services)).json();
+  assert.equal(steam.recentActivity.length, 1);
+  assert.equal(steam.recentActivity[0].images.hero, null);
+  assert.match(steam.recentActivity[0].images.header, /^https:\/\/api\.test\/media\/steam\//);
+});
+
 test('Steam keeps the profile when optional endpoints fail, and fails without a summary', async () => {
   const summary = Response.json({
     response: { players: [{ personaname: 'test', personastate: 1 }] },

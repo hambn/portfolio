@@ -68,20 +68,30 @@ export default function JumpBar({ cards }) {
     const bar = barRef.current;
     if (!host || !pill || !bar) return undefined;
 
+    let restoreFrame = 0;
     const sync = (instant = false) => {
+      cancelAnimationFrame(restoreFrame);
       const target = activeId ? host.querySelector(`[data-card="${activeId}"]`) : null;
       if (!target) {
         pill.style.opacity = '0';
         return;
       }
+      // Read all geometry before mutating styles to avoid forced synchronous reflow.
+      const left = target.offsetLeft;
+      const top = target.offsetTop;
+      const width = target.offsetWidth;
+      const height = target.offsetHeight;
       if (instant) pill.style.transition = 'none';
-      pill.style.transform = `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
-      pill.style.width = `${target.offsetWidth}px`;
-      pill.style.height = `${target.offsetHeight}px`;
+      pill.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      pill.style.width = `${width}px`;
+      pill.style.height = `${height}px`;
       pill.style.opacity = '1';
       if (instant) {
-        void pill.offsetWidth;
-        pill.style.removeProperty('transition');
+        restoreFrame = requestAnimationFrame(() => {
+          restoreFrame = requestAnimationFrame(() => {
+            pill.style.removeProperty('transition');
+          });
+        });
       }
     };
 
@@ -92,6 +102,7 @@ export default function JumpBar({ cards }) {
     bar.addEventListener('island:layout', onLayout);
     window.addEventListener('resize', onLayout);
     return () => {
+      cancelAnimationFrame(restoreFrame);
       bar.removeEventListener('island:layout', onLayout);
       window.removeEventListener('resize', onLayout);
     };

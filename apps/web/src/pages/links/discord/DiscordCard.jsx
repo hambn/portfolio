@@ -158,7 +158,7 @@ export function DiscordCard({ userId, apiEndpoint }) {
   const avatarSource = flat
     ? raw.avatar || null
     : user?.avatar && user?.id
-      ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith('a_') ? 'gif' : 'png'}?size=128`
+      ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith('a_') ? 'gif' : 'webp'}?size=128`
       : null;
   const avatarUrl = mediaUrl(avatarSource);
   const activities = raw?.activities || [];

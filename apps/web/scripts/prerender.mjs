@@ -693,7 +693,9 @@ for (const { metadata, ogRel, oembedRel } of routeEntries) {
           ]
             .filter(Boolean)
             .join('\n')
-        : '',
+        : metadata.page === 'links' && links.discord?.apiEndpoint
+          ? `  <link rel="preload" as="image" href="${esc(`${API_BASE}/discord/avatar`)}" fetchpriority="high" />`
+          : '',
       jsonLd: JSON.stringify(
         pageGraph(
           metadata,

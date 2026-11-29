@@ -390,6 +390,10 @@
 .project-card-foot:empty {
   display: none;
 }
+.project-card--featured .project-card-foot:empty {
+  display: flex;
+  min-height: 19px;
+}
 .project-card-lang {
   display: flex;
   align-items: center;

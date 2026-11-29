@@ -15,8 +15,19 @@ const paths = [
   '/blog/welcome/index.html',
 ];
 
+const EXTERNAL_PROVIDERS = [
+  'https://api.github.com/**',
+  'https://pinned.berrysauce.dev/**',
+  'https://github-contributions-api.jogruber.de/**',
+  'https://gitlab.com/**',
+  'https://codeberg.org/**',
+  'https://api.lanyard.rest/**',
+];
+
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket('**/api/discord/socket', () => {});
+  await page.routeWebSocket('wss://api.lanyard.rest/**', (socket) => socket.close());
+  for (const pattern of EXTERNAL_PROVIDERS) await page.route(pattern, (route) => route.abort());
   await page.route('**/api/**', (route) =>
     route.fulfill({ status: 503, json: { error: 'unavailable' } }),
   );

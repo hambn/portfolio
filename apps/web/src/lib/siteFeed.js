@@ -246,12 +246,25 @@ function afterLoad(task) {
   addEventListener('load', run);
 }
 
+const INTERACTION_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'scroll'];
+function afterInteraction(task) {
+  let ran = false;
+  const run = () => {
+    if (ran) return;
+    ran = true;
+    for (const type of INTERACTION_EVENTS) removeEventListener(type, run, true);
+    task();
+  };
+  for (const type of INTERACTION_EVENTS)
+    addEventListener(type, run, { capture: true, passive: true });
+}
+
 let warmed = false;
 /**
- * Once per visit, after the first page has loaded: ask the API for everything
- * the other pages show, and fetch the content and code they open with, so
- * moving between pages waits on nothing. Skipped for visitors who asked their
- * browser to save data.
+ * Once per visit, after the first real visitor interaction and page load: ask
+ * the API for everything the other pages show, and fetch the content and code
+ * they open with, so moving between pages waits on nothing. Deferring behind
+ * interaction keeps initial page loads free of cross-route network contention.
  */
 export function warmSite({ content, preload, preloadLight }) {
   if (warmed || typeof window === 'undefined') return;
@@ -259,22 +272,24 @@ export function warmSite({ content, preload, preloadLight }) {
   const conn = navigator.connection;
   if (conn?.saveData || /^(slow-2g|2g|3g)$/.test(conn?.effectiveType || '')) return;
   const isTouch = window.matchMedia?.('(hover: none)').matches;
-  afterLoad(() =>
-    idle(() => {
-      // Lightweight JSON + route chunks warm on both desktop and fast phones
-      // so tapping Projects, Blog, or Resume swaps in under one frame.
-      for (const load of [content.getBlogIndex, content.getProjects, content.getResume])
-        load().catch(() => {});
-      if (isTouch) {
-        if (preloadLight) idle(preloadLight);
-        return;
-      }
-      content
-        .getLinks()
-        // Spotify playback is only worth asking for on the page that shows it.
-        .then((config) => ensureCards([...cardKeys(config, { live: false }), 'projects']))
-        .catch(() => {});
-      idle(preload);
-    }),
+  afterInteraction(() =>
+    afterLoad(() =>
+      idle(() => {
+        // Lightweight JSON + route chunks warm on both desktop and fast phones
+        // so tapping Projects, Blog, or Resume swaps in under one frame.
+        for (const load of [content.getBlogIndex, content.getProjects, content.getResume])
+          load().catch(() => {});
+        if (isTouch) {
+          if (preloadLight) idle(preloadLight);
+          return;
+        }
+        content
+          .getLinks()
+          // Spotify playback is only worth asking for on the page that shows it.
+          .then((config) => ensureCards([...cardKeys(config, { live: false }), 'projects']))
+          .catch(() => {});
+        idle(preload);
+      }),
+    ),
   );
 }

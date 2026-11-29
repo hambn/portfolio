@@ -4,11 +4,11 @@ import Shell from './components/Shell.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ErrorState from './components/ErrorState.jsx';
 import NotFound from './components/NotFound.jsx';
-import { pageComponent, pages, preloadPage, warmLightPages, warmPages } from './pages/index.js';
+import { pageComponent, pages, preloadPage } from './pages/index.js';
 
 import { currentRoute, routeOf } from './lib/router.js';
 import { PortfolioData } from './lib/data.js';
-import { warmSite } from './lib/siteFeed.js';
+import { cardKeys, ensureCards } from './lib/siteFeed.js';
 import { routeMetadata, updateDocumentMetadata, updateNotFoundMetadata } from './lib/metadata.js';
 
 // How long a navigation waits for the next page's code before showing the
@@ -85,20 +85,27 @@ export default function App({ initialRoute, initialPage }) {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  // After the first paint, fetch what the other pages open with: the API's
-  // one answer for the links and projects pages, the blog index, every
-  // route's code and fonts, and the link cards' images (pages/index.js).
+  // Start downloading a route's code and data as soon as a link to it is
+  // pointed at, touched or focused, so the click that follows finds it ready
+  // without wasting initial-load bandwidth on unvisited routes.
   useEffect(() => {
-    warmSite({
-      content: PortfolioData,
-      preload: warmPages,
-      preloadLight: warmLightPages,
-    });
-  }, []);
-
-  // Start downloading a route's code as soon as a link to it is pointed at,
-  // touched or focused, so the click that follows finds it already loaded.
-  useEffect(() => {
+    const warmedData = new Set();
+    const warmRouteData = (target) => {
+      if (warmedData.has(target)) return;
+      warmedData.add(target);
+      if (target === 'projects') {
+        PortfolioData.getProjects().catch(() => {});
+        ensureCards(['projects']);
+      } else if (target === 'blog') {
+        PortfolioData.getBlogIndex().catch(() => {});
+      } else if (target === 'resume') {
+        PortfolioData.getResume().catch(() => {});
+      } else if (target === 'links') {
+        PortfolioData.getLinks()
+          .then((config) => ensureCards([...cardKeys(config, { live: false }), 'projects']))
+          .catch(() => {});
+      }
+    };
     const warm = (event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (!link || link.target === '_blank' || link.origin !== window.location.origin) return;
@@ -106,6 +113,7 @@ export default function App({ initialRoute, initialPage }) {
       const target = route === null ? null : pageOf(route);
       if (!target) return;
       preloadPage(target)?.catch(() => {});
+      warmRouteData(target);
       // A post is one small file of rendered HTML; have it ready as well.
       const slug = target === 'blog' && route.split('/')[1];
       if (slug) PortfolioData.getPostHtml(slug).catch(() => {});

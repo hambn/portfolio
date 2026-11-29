@@ -163,10 +163,12 @@
   height: 14px;
 }
 .sp-equalizer i {
+  display: block;
   width: 3px;
   height: 12px;
-  background: currentColor;
+  background-color: var(--sp-green);
   transform-origin: bottom;
+  will-change: transform;
   animation: sp-equalize 850ms ease-in-out infinite alternate;
 }
 .sp-equalizer i:nth-child(2) {

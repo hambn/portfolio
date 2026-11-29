@@ -10,6 +10,7 @@ const hosts: Record<string, string[]> = {
   steam: [
     'cdn.cloudflare.steamstatic.com',
     'cdn.akamai.steamstatic.com',
+    'shared.akamai.steamstatic.com',
     'shared.fastly.steamstatic.com',
     'avatars.steamstatic.com',
     'avatars.akamai.steamstatic.com',
