@@ -153,13 +153,15 @@ test('feeds and crawler hints respect the deployment base', () => {
   assert.ok(headers.includes('X-Frame-Options: DENY'));
   assert.ok(headers.includes("require-trusted-types-for 'script'"));
   assert.ok(headers.includes('Cache-Control: public, max-age=31536000, immutable'));
-  const ard = JSON.parse(read('.well-known/ard.json'));
+  const ard = JSON.parse(read('ard.json'));
   assert.ok(Array.isArray(ard.entries) && ard.entries.length >= 3);
   // Agents find the manifest through rel="ard" and the well-known path. An
   // `Agentmap:` line in robots.txt is an unknown directive to search engines
   // (Lighthouse's robots-txt audit fails on it), so it must stay out.
   assert.ok(!/^Agentmap:/im.test(read('robots.txt')));
-  assert.ok(read('index.html').includes(`rel="ard" href="${root}/.well-known/ard.json"`));
+  assert.ok(read('index.html').includes(`rel="ard" href="${root}/ard.json"`));
+  // The standard discovery location carries the same manifest.
+  assert.equal(read('.well-known/ard.json'), read('ard.json'));
   // A not-found page claims no URL and describes no entity.
   assert.match(notFound, /<title>not found — /);
   assert.ok(!notFound.includes('rel="canonical"'));

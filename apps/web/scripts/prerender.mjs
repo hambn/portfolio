@@ -400,7 +400,7 @@ function page({
     oembedUrl
       ? `  <link rel="alternate" type="application/json+oembed" title="${esc(title)}" href="${esc(oembedUrl)}" />`
       : '',
-    `  <link rel="ard" href="${esc(`${siteRoot}/.well-known/ard.json`)}" />`,
+    `  <link rel="ard" href="${esc(`${siteRoot}/ard.json`)}" />`,
     `  <meta name="robots" content="${notFound ? 'noindex' : INDEX_ROBOTS}" />`,
     routeRest,
     extraHead,
@@ -944,8 +944,14 @@ const ardManifest = {
     },
   ],
 };
+// Served at /ard.json (advertised with <link rel="ard"> on every page) and at
+// the standard /.well-known/ard.json. Wrangler uploads .well-known/; the deploy
+// workflow's artifact upload must keep hidden files (include-hidden-files) or
+// that copy is silently dropped.
+const ardJson = `${JSON.stringify(ardManifest, null, 2)}\n`;
+writeFileSync(join(dist, 'ard.json'), ardJson);
 mkdirSync(join(dist, '.well-known'), { recursive: true });
-writeFileSync(join(dist, '.well-known', 'ard.json'), `${JSON.stringify(ardManifest, null, 2)}\n`);
+writeFileSync(join(dist, '.well-known', 'ard.json'), ardJson);
 
 // Emit the full HTTP Content-Security-Policy (including inline script hashes
 // and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.

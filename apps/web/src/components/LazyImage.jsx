@@ -1,11 +1,11 @@
-// LazyImage — defers offscreen <img> requests until within 250px of the
+// LazyImage — defers offscreen <img> requests until within MARGIN_PX of the
 // viewport (or scrolled past), keeping below-the-fold link card images from
 // competing with initial page load even on slow connections where native
 // loading="lazy" uses a 2500px threshold.
 import React, { useEffect, useRef, useState } from 'react';
 
-const MARGIN_PX = 250;
-// The observed area runs from far above the page to 250px below the viewport,
+const MARGIN_PX = 100;
+// The observed area runs from far above the page to MARGIN_PX below the viewport,
 // so an image the page has already scrolled past (a jump bar or deep-link
 // jump straight over it) counts as reached, the same as one coming into view.
 // The observer measures off the main thread and reports asynchronously: no
