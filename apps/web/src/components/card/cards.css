@@ -92,7 +92,7 @@ html[data-collapsed~='li'] .sc-body.open[data-card='li'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: clamp(84px, 19cqw, 140px);
+  min-height: clamp(108px, 21cqw, 160px);
   font-size: 12px;
   color: var(--cg-faint);
 }

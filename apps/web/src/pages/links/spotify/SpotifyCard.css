@@ -510,7 +510,7 @@
   font-size: 13px;
 }
 .sp-empty.is-pending {
-  min-height: 820px;
+  min-height: 870px;
 }
 .sp-simple-card {
   display: flex;
@@ -594,6 +594,9 @@
   }
   .sp-collection {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp-empty.is-pending {
+    min-height: 940px;
   }
 }
 /* Stack artwork above metadata when a phone or zoom leaves too little room. */

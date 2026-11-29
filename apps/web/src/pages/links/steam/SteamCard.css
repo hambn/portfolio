@@ -57,7 +57,7 @@
   color: var(--st-faint);
 }
 .st-status.is-pending {
-  min-height: 760px;
+  min-height: 864px;
 }
 
 /* ── Card without an API endpoint: a single link ── */
@@ -547,6 +547,9 @@
   }
   .st-member-since {
     flex-basis: 100%;
+  }
+  .st-status.is-pending {
+    min-height: 790px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

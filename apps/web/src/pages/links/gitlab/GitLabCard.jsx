@@ -128,7 +128,11 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
             <span>Profile</span>
           </a>
         </div>
-        <ContribGraph data={activity.data} loading={activity.loading} />
+        <ContribGraph
+          data={activity.data}
+          loading={activity.loading}
+          pending={api && !activity.failed}
+        />
       </div>
     </div>
   );

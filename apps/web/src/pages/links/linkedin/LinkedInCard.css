@@ -72,7 +72,10 @@
   padding: 0 24px 24px;
 }
 .li-identity.is-pending {
-  min-height: 520px;
+  min-height: 668px;
+}
+.li-identity.is-pending .li-intro {
+  min-height: 120px;
 }
 .li-avatar-ring {
   width: var(--li-avatar);
@@ -248,6 +251,12 @@
     --li-avatar: 110px;
     --li-ring: 3px;
     padding: 0 16px 20px;
+  }
+  .li-identity.is-pending {
+    min-height: 672px;
+  }
+  .li-identity.is-pending .li-intro {
+    min-height: 185px;
   }
   .li-section {
     margin: 0 16px;

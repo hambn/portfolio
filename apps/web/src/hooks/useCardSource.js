@@ -45,6 +45,7 @@ export function useCardSource({
   const [state, setState] = useState({ data: null, origin: null });
   const [rejected, setRejected] = useState(false);
   const [directLoading, setDirectLoading] = useState(false);
+  const [directDone, setDirectDone] = useState(false);
   const validRef = useRef(valid);
   validRef.current = valid;
   const directRef = useRef(direct);
@@ -91,6 +92,7 @@ export function useCardSource({
       }
       if (!alive) return;
       setDirectLoading(false);
+      setDirectDone(true);
       if (data != null && validRef.current(data)) {
         setState({ data, origin: 'direct' });
         if (cacheKey) storage.set(cacheKey, JSON.stringify({ at: Date.now(), data }));
@@ -114,5 +116,6 @@ export function useCardSource({
     data: state.data,
     origin: state.origin,
     loading: loading || (useDirect && directLoading),
+    failed: Boolean(enabled && !state.data && !loading && (!useDirect ? error : directDone)),
   };
 }

@@ -104,8 +104,8 @@
 .gh-body {
   padding: 20px 16px;
 }
-.gh-body.is-loading {
-  min-height: 760px;
+.gh-body.is-pending {
+  min-height: 1100px;
 }
 
 /* ── Profile ── */
@@ -642,6 +642,9 @@
 @container (min-width: 520px) {
   .gh-body {
     padding: 24px;
+  }
+  .gh-body.is-pending {
+    min-height: 870px;
   }
   .gh-profile {
     flex-wrap: nowrap;

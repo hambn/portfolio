@@ -104,6 +104,7 @@ function monthLabels(weeks) {
 export function ContribGraph({
   data,
   loading = false,
+  pending = false,
   boxed = false,
   help,
   noun = 'contribution',
@@ -134,7 +135,7 @@ export function ContribGraph({
     [weeks],
   );
 
-  if (!weeks && !loading) return null;
+  if (!weeks && !loading && !pending) return null;
 
   // One listener for the whole grid instead of two per cell.
   const onOver = (event) => {

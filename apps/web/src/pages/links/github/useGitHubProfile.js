@@ -85,7 +85,7 @@ export function useGitHubProfile({ username, api, enabled }) {
     () => (username ? (signal, previous) => loadDirect(username, previous, signal) : null),
     [username],
   );
-  const { data, origin, loading } = useCardSource({
+  const { data, origin, loading, failed } = useCardSource({
     api: api && username ? apiUrl(`/github?username=${encodeURIComponent(username)}`) : null,
     seed: useCardFeed('github'),
     direct,
@@ -93,5 +93,5 @@ export function useGitHubProfile({ username, api, enabled }) {
     cacheKey: username ? `gh:direct:v3:${username}` : null,
     valid: hasLogin,
   });
-  return { profile: data, direct: origin === 'direct', loading };
+  return { profile: data, direct: origin === 'direct', loading, failed };
 }

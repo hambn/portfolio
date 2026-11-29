@@ -201,7 +201,11 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
   const [collapsed, toggleCollapse] = useCollapsed('gh_card_collapsed');
   const href = url || `https://github.com/${username}`;
   const [copied, copyLink] = useCopy(href);
-  const { profile, direct, loading } = useGitHubProfile({ username, api, enabled: !collapsed });
+  const { profile, direct, loading, failed } = useGitHubProfile({
+    username,
+    api,
+    enabled: !collapsed,
+  });
   const contributions = useContributions({
     host: 'github',
     username,
@@ -252,7 +256,7 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
         className={`sc-body ${collapsed ? 'closed' : 'open'}`}
         inert={collapsed ? '' : undefined}
       >
-        <div className={`gh-body${!profile && loading ? ' is-loading' : ''}`}>
+        <div className={`gh-body${!profile && !failed ? ' is-pending' : ''}`}>
           <div className="gh-profile">
             <a
               href={href}
