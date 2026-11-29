@@ -140,7 +140,7 @@
 }
 .projects-sort .projects-chip.is-on {
   background: var(--primary-subtle);
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary-ring);
 }
 .projects-langs {
@@ -163,7 +163,11 @@
   transition:
     color var(--transition-base),
     background-color var(--transition-base),
-    border-color var(--transition-base);
+    border-color var(--transition-base),
+    transform 140ms var(--ease-spring);
+}
+.projects-chip:active {
+  transform: scale(0.96);
 }
 .projects-chip-count {
   color: var(--foreground-subtle);
@@ -177,11 +181,11 @@
 }
 .projects-chip.is-on {
   background: var(--primary-subtle);
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary-ring);
 }
 .projects-chip.is-on .projects-chip-count {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .projects-filter-status {
   display: flex;
@@ -308,6 +312,7 @@
 }
 .project-card--featured {
   padding: 18px 20px;
+  min-height: 224px;
 }
 
 .project-card-head {
@@ -432,5 +437,10 @@
 @media (max-width: 639px) {
   .projects-page {
     padding: 76px 16px 64px;
+  }
+  /* Reserve space for featured card metadata (topics/language/date) arriving
+     from /api/site so the second card never shifts down after first paint. */
+  .project-card--featured {
+    min-height: 282px;
   }
 }

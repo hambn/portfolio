@@ -782,7 +782,11 @@
   transition:
     color var(--transition-base),
     background-color var(--transition-base),
-    border-color var(--transition-base);
+    border-color var(--transition-base),
+    transform 140ms var(--ease-spring);
+}
+.blog-chip:active:not(:disabled) {
+  transform: scale(0.96);
 }
 @media (hover: hover) {
   .blog-chip:hover:not(:disabled, .is-on) {
@@ -796,7 +800,7 @@
 .blog-chip.is-on,
 .blog-filter-toggle.is-on {
   background: var(--primary-subtle);
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary-ring);
 }
 .blog-filter-clear {
@@ -1167,12 +1171,16 @@
   transition:
     color var(--transition-base),
     background-color var(--transition-base),
-    border-color var(--transition-base);
+    border-color var(--transition-base),
+    transform 140ms var(--ease-spring);
+}
+.blog-tag:active {
+  transform: scale(0.95);
 }
 @media (hover: hover) {
   .blog-tag:hover {
     background: var(--primary-subtle);
-    color: var(--primary);
+    color: var(--primary-text);
     border-color: var(--primary-ring);
   }
 }

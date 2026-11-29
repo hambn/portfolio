@@ -59,15 +59,23 @@ for (const route of [
       metadata.desc,
     );
     const ogRel = ogImagePath(metadata);
-    const ogUrl = `${root}/${ogRel}`;
+    const ogBase = `${root}/${ogRel}`;
+    const ogActual = attr(
+      nodes.find((node) => attr(node, 'property') === 'og:image'),
+      'content',
+    );
+    assert.match(
+      ogActual || '',
+      new RegExp(`^${ogBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?v=[0-9a-f]{8}$`),
+    );
     for (const [attribute, name, expected] of [
-      ['property', 'og:image', ogUrl],
+      ['property', 'og:image', ogActual],
       ['property', 'og:image:width', '1200'],
       ['property', 'og:image:height', '630'],
       ['property', 'og:image:type', 'image/png'],
       ['property', 'og:image:alt', metadata.title],
       ['name', 'twitter:card', 'summary_large_image'],
-      ['name', 'twitter:image', ogUrl],
+      ['name', 'twitter:image', ogActual],
       ['name', 'twitter:image:alt', metadata.title],
     ]) {
       assert.equal(
@@ -87,7 +95,7 @@ for (const route of [
     assert.equal(attr(oembedLink, 'href'), `${root}/${oembedRel}`);
     const oembed = JSON.parse(read(oembedRel));
     assert.equal(oembed.version, '1.0');
-    assert.equal(oembed.thumbnail_url, ogUrl);
+    assert.equal(oembed.thumbnail_url, ogActual);
     assert.ok(nodes.some((node) => node.tagName === 'main'));
     // One top-level heading per page: a post body repeating its title as `# Title`
     // would otherwise add a second one.
@@ -252,13 +260,13 @@ test('shareable /links/<service>/ routes issue HTTP 302 redirects for native emb
       );
     } else {
       const nodes = elements(parse(html));
-      const ogUrl = `${root}/og/links-${service.slug}.png`;
-      assert.equal(
+      const ogBase = `${root}/og/links-${service.slug}.png`;
+      assert.match(
         attr(
           nodes.find((node) => attr(node, 'property') === 'og:image'),
           'content',
-        ),
-        ogUrl,
+        ) || '',
+        new RegExp(`^${ogBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?v=[0-9a-f]{8}$`),
       );
       assert.equal(nodes.filter((node) => node.tagName === 'h1').length, 1);
       const png = readFileSync(new URL(`og/links-${service.slug}.png`, dist));

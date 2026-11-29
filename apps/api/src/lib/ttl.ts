@@ -8,7 +8,7 @@ export const DAY = 86400;
 export const DISCORD_TTL = MINUTE;
 export const STEAM_TTL = 5 * MINUTE;
 export const PROFILE_TTL = HOUR;
-export const MEDIA_TTL = DAY;
+export const MEDIA_TTL = 30 * DAY;
 // A snapshot image addressed by its own fingerprint: the URL changes when the
 // picture does, so a browser may hold it this long without revalidating.
 export const IMAGE_TTL = 30 * DAY;

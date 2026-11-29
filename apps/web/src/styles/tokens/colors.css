@@ -23,6 +23,7 @@
    * drawn BEHIND --primary-foreground. On dark, blue-500 reads at 5.4:1 as
    * text but only 3.7:1 under white, so solid fills step down to blue-600. */
   --primary: #3b82f6; /* blue-500 */
+  --primary-text: #60a5fa; /* blue-400 — 7.1:1 on tinted chips over zinc-900 */
   --primary-solid: #2563eb; /* blue-600 — 5.2:1 under white */
   --primary-hover: #1d4ed8; /* blue-700 — hover for solid fills */
   --primary-foreground: #ffffff;
@@ -74,6 +75,7 @@
   /* blue-500 reads at 3.7:1 on white, so the accent drops a step here and the
      text/fill blues converge — white on blue-600 is 5.2:1 either way. */
   --primary: #2563eb;
+  --primary-text: #1d4ed8;
   --primary-solid: #2563eb;
   --primary-hover: #1d4ed8;
 

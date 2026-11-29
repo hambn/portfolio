@@ -315,7 +315,7 @@ function withCsp(html) {
   );
   const policy = [
     `default-src 'self'`,
-    `script-src 'self' ${[...new Set(hashes)].join(' ')}`.trimEnd(),
+    `script-src 'self' https://static.cloudflareinsights.com ${[...new Set(hashes)].join(' ')}`.trimEnd(),
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob: https: ${apiOrigin}`.trimEnd(),
     `media-src 'self' https: ${apiOrigin}`.trimEnd(),
@@ -400,7 +400,7 @@ function page({
     // A not-found page names no canonical URL: it is no page's duplicate.
     notFound ? '' : `  <link rel="canonical" href="${esc(url)}" />`,
     notFound ? '' : `  <meta property="og:url" content="${esc(url)}" />`,
-    `  <meta property="og:site_name" content="${esc(profile.name)}" />`,
+    `  <meta property="og:site_name" content="${esc(ogHost)}" />`,
     `  <meta property="og:locale" content="en_US" />`,
     `  <meta property="og:image:width" content="1200" />`,
     `  <meta property="og:image:height" content="630" />`,
@@ -474,8 +474,6 @@ const ogDir = join(dist, 'og');
 const oembedDir = join(dist, 'oembed');
 mkdirSync(ogDir, { recursive: true });
 mkdirSync(oembedDir, { recursive: true });
-const ogTasks = [];
-const projectLanguages = [...new Set(featured.map((p) => p.language).filter(Boolean))].slice(0, 3);
 const linkServices = buildLinkServices(links, profile);
 
 function writeOembed(relPath, { title, ogUrl, provider = ogHost }) {
@@ -580,18 +578,12 @@ function linkContactPage(service, ogUrl, oembedUrl) {
 
 function ogCardMeta(metadata) {
   if (metadata.post) {
-    const readMeta = [
-      isoDate(metadata.post.date),
-      metadata.post.minutes ? `${metadata.post.minutes} min read` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
     return {
       path: 'blog',
       title: metadata.post.title,
       description: metadata.post.description,
-      kicker: readMeta,
-      meta: (metadata.post.tags || []).slice(0, 3),
+      kicker: isoDate(metadata.post.date),
+      byline: metadata.post.minutes ? `${metadata.post.minutes} min read` : '',
     };
   }
   switch (metadata.page) {
@@ -600,64 +592,85 @@ function ogCardMeta(metadata) {
         path: '',
         title: profile.name,
         description: profile.bio,
-        kicker: profile.title || 'devops engineer',
-        meta: (resume.skills || []).slice(0, 3),
+        byline: profile.title || 'devops engineer',
       };
     case 'projects':
       return {
         path: 'projects',
         title: 'Projects',
         description: metadata.desc,
-        kicker: `${featured.length} featured`,
-        meta: projectLanguages.length ? projectLanguages : ['github', 'gitlab', 'codeberg'],
+        byline: `${featured.length} featured`,
       };
     case 'blog':
       return {
         path: 'blog',
         title: 'Blog',
         description: metadata.desc,
-        kicker: `${posts.length} posts`,
-        meta: blogTags.slice(0, 3),
+        byline: `${posts.length} posts`,
       };
     case 'links':
       return {
         path: 'links',
         title: 'Links & Contact',
         description: metadata.desc,
-        kicker: `${linkServices.length} profiles`,
-        meta: ['github', 'discord', 'telegram'],
+        byline: `${linkServices.length} profiles`,
       };
     case 'resume':
       return {
         path: 'resume',
         title: 'Resume',
         description: metadata.desc,
-        kicker: firstItem('work')?.role || profile.title || '',
-        meta: (resume.skills || []).slice(0, 3),
+        byline: firstItem('work')?.role || profile.title || '',
       };
     default:
-      return { path: metadata.path, title: metadata.title, description: metadata.desc, meta: [] };
+      return { path: metadata.path, title: metadata.title, description: metadata.desc };
   }
 }
 
-for (const route of [
+// Render every OG PNG first so each `og:image` URL carries a content hash
+// (`?v=<8hex>`), automatically busting Telegram/Discord/Slack/X caches on
+// deploys whenever the artwork changes.
+const allRoutes = [
   ...routes.map((entry) => entry.page),
   ...posts.map((post) => `blog/${post.slug}`),
-]) {
+];
+const routeEntries = allRoutes.map((route) => {
   const metadata = routeMetadata(route, profile, posts);
-  const ogRel = ogImagePath(metadata);
-  const oembedRel = oembedPath(metadata);
-  const ogUrl = `${siteRoot}/${ogRel}`;
-  const oembedUrl = `${siteRoot}/${oembedRel}`;
-  ogTasks.push({
-    file: join(dist, ogRel),
-    opts: {
-      ...ogCardMeta(metadata),
-      host: ogHost,
-      handle: profile.handle,
-      author: profile.name,
-    },
+  return { route, metadata, ogRel: ogImagePath(metadata), oembedRel: oembedPath(metadata) };
+});
+
+const ogVersionedUrl = new Map();
+const renderAndSaveOg = async (relPath, opts) => {
+  const png = await renderOgImage({
+    ...opts,
+    host: ogHost,
+    handle: profile.handle,
+    author: profile.name,
   });
+  writeFileSync(join(dist, relPath), png);
+  const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
+  const url = `${siteRoot}/${relPath}?v=${hash}`;
+  ogVersionedUrl.set(relPath, url);
+  return url;
+};
+
+await Promise.all([
+  ...routeEntries.map(({ metadata, ogRel }) => renderAndSaveOg(ogRel, ogCardMeta(metadata))),
+  ...linkServices
+    .filter((service) => !service.redirect)
+    .map((service) =>
+      renderAndSaveOg(`og/links-${service.slug}.png`, {
+        path: `links/${service.slug}`,
+        title: `${service.label} — ${service.handle}`,
+        description: service.tagline,
+        byline: service.handle,
+      }),
+    ),
+]);
+
+for (const { metadata, ogRel, oembedRel } of routeEntries) {
+  const ogUrl = ogVersionedUrl.get(ogRel);
+  const oembedUrl = `${siteRoot}/${oembedRel}`;
   writeOembed(oembedRel, { title: metadata.title, ogUrl });
   write(
     metadata.path,
@@ -698,6 +711,10 @@ for (const route of [
 // Cloudflare's `_redirects` file (0 Worker invocations), so chat unfurlers
 // follow through and render each destination website's own native embed.
 const redirectRules = [
+  '# Common route aliases',
+  `${BASE}/blogs ${BASE}/blog/ 301`,
+  `${BASE}/blogs/ ${BASE}/blog/ 301`,
+  '',
   '# External link short-URLs — HTTP 302 so unfurlers fetch the destination site embed.',
 ];
 for (const service of linkServices) {
@@ -710,30 +727,13 @@ for (const service of linkServices) {
   } else {
     const ogRel = `og/links-${service.slug}.png`;
     const oembedRel = `oembed/links-${service.slug}.json`;
-    const ogUrl = `${siteRoot}/${ogRel}`;
+    const ogUrl = ogVersionedUrl.get(ogRel);
     const oembedUrl = `${siteRoot}/${oembedRel}`;
-    ogTasks.push({
-      file: join(dist, ogRel),
-      opts: {
-        path: `links/${service.slug}`,
-        title: `${service.label} — ${service.handle}`,
-        description: service.tagline,
-        kicker: 'contact',
-        meta: [service.handle],
-        host: ogHost,
-        handle: profile.handle,
-        author: profile.name,
-      },
-    });
     writeOembed(oembedRel, { title: `${service.label} — ${service.handle}`, ogUrl });
     write(`links/${service.slug}`, linkContactPage(service, ogUrl, oembedUrl));
   }
 }
 writeFileSync(join(dist, '_redirects'), `${redirectRules.join('\n')}\n`);
-
-await Promise.all(
-  ogTasks.map(async ({ file, opts }) => writeFileSync(file, await renderOgImage(opts))),
-);
 
 // SPA fallback for unknown deep links — boots the app, kept out of the index.
 writeFileSync(
@@ -792,7 +792,7 @@ const jsonFeed = {
       title: p.title,
       ...(p.description ? { summary: p.description } : {}),
       content_html: renderedPosts.get(p.slug),
-      image: `${siteRoot}/og/blog-${p.slug}.png`,
+      image: ogVersionedUrl.get(`og/blog-${p.slug}.png`) || `${siteRoot}/og/blog-${p.slug}.png`,
       ...(published ? { date_published: `${published}T00:00:00Z` } : {}),
       ...(p.tags?.length ? { tags: p.tags } : {}),
     };
@@ -947,5 +947,5 @@ writeFileSync(
 rmSync(join(dist, '.vite'), { recursive: true, force: true });
 
 console.log(
-  `[prerender] wrote ${routes.length + posts.length} pages + ${linkServices.length} link embeds + ${ogTasks.length} og cards + 404 + feeds + sitemap (${entries.length} urls)`,
+  `[prerender] wrote ${routes.length + posts.length} pages + ${linkServices.length} link embeds + ${ogVersionedUrl.size} og cards + 404 + feeds + sitemap (${entries.length} urls)`,
 );

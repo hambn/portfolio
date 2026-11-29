@@ -1,8 +1,8 @@
 // Build-time Open Graph image generator (1200×630 PNG) using Satori + resvg-wasm.
 //
-// Zero native dependencies (pure WebAssembly) and self-hosted JetBrains Mono
-// `.woff` files from @fontsource/jetbrains-mono, so builds are deterministic
-// on Linux, macOS, Windows and Alpine Docker without network fetches.
+// Pure flat Swiss typographic composition in hgh.dev's Zinc + Blue + JetBrains
+// Mono identity: no glowing blobs, no top bars, no decorative boxes — just
+// crisp hierarchy, calm negative space, and high legibility at preview scale.
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -54,59 +54,43 @@ const clampText = (text, max) => {
 };
 
 /**
- * Render a clean, full-bleed 1200×630 editorial OG card as a PNG Buffer.
- * Matches hgh.dev's Zinc + Blue + JetBrains Mono identity without box clutter.
+ * Render a clean, flat 1200×630 Swiss typographic OG card as a PNG Buffer.
  */
 export async function renderOgImage({
   path = '',
   title,
   description,
-  meta = [],
   host = 'hgh.dev',
   handle = 'hambn',
   author = 'hamed ghasempour',
-  accent = '#3b82f6',
   kicker = '',
+  byline = '',
 }) {
   await ensureReady();
-  const headline = clampText(title, 64);
-  const summary = clampText(description, 180);
+  const headline = clampText(title, 58);
+  const summary = clampText(description, 185);
   const cleanPath = String(path || '')
     .replace(/^\/+|\/+$/g, '')
     .trim();
-  const footItems = meta.filter(Boolean).slice(0, 3);
-  const titleSize = headline.length > 36 ? 50 : headline.length > 22 ? 58 : 66;
+  const isHome = !cleanPath;
+  const titleSize = headline.length > 34 ? 52 : headline.length > 20 ? 62 : 72;
 
   const tree = el(
     'div',
     {
-      position: 'relative',
       width: '100%',
       height: '100%',
       display: 'flex',
       flexDirection: 'column',
       justifyContent: 'space-between',
       backgroundColor: '#09090b',
-      backgroundImage:
-        'radial-gradient(circle at 92% 8%, rgba(59, 130, 246, 0.16), transparent 46%), radial-gradient(circle at 12% 96%, rgba(59, 130, 246, 0.06), transparent 40%)',
       color: '#fafafa',
       fontFamily: 'JetBrains Mono',
-      padding: '64px 80px 58px',
+      padding: '80px 92px 84px',
       boxSizing: 'border-box',
     },
     [
-      // Crisp full-bleed top accent hairline
-      el('div', {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '4px',
-        backgroundColor: accent,
-        display: 'flex',
-      }),
-
-      // Top row: minimal domain/route breadcrumb on left, quiet kicker on right
+      // Quiet top row: understated domain/route on left, optional date on right
       el(
         'div',
         {
@@ -114,143 +98,87 @@ export async function renderOgImage({
           alignItems: 'center',
           justifyContent: 'space-between',
           width: '100%',
+          fontSize: '21px',
+          letterSpacing: '-0.01em',
         },
         [
-          el(
-            'div',
-            {
-              display: 'flex',
-              alignItems: 'center',
-              fontSize: '23px',
-              letterSpacing: '-0.02em',
-            },
-            [
-              el('span', { color: '#fafafa', fontWeight: 700 }, host),
-              ...(cleanPath
-                ? [
-                    el('span', { color: accent, fontWeight: 700, margin: '0 4px' }, '/'),
-                    el('span', { color: '#a1a1aa', fontWeight: 400 }, cleanPath),
-                  ]
-                : []),
-            ],
-          ),
-          kicker
-            ? el(
-                'div',
-                {
-                  fontSize: '20px',
-                  color: '#a1a1aa',
-                  letterSpacing: '-0.01em',
-                },
-                kicker,
-              )
-            : null,
+          el('div', { display: 'flex', alignItems: 'center', gap: '8px' }, [
+            el('span', { color: '#a1a1aa', fontWeight: 400 }, host),
+            ...(cleanPath
+              ? [el('span', { color: '#3f3f46' }, '/'), el('span', { color: '#71717a' }, cleanPath)]
+              : []),
+          ]),
+          kicker ? el('span', { color: '#52525b', fontSize: '20px' }, kicker) : null,
         ].filter(Boolean),
       ),
 
-      // Center focal block: crisp blue left rule + authoritative headline + concise summary
+      // Calm negative space naturally separates top header from bottom focal block.
       el(
         'div',
         {
           display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'stretch',
-          gap: '28px',
+          flexDirection: 'column',
+          gap: '22px',
           width: '100%',
-          marginTop: '12px',
-          marginBottom: '12px',
         },
         [
-          el('div', {
-            width: '4px',
-            borderRadius: '4px',
-            backgroundColor: accent,
-            flexShrink: 0,
-            display: 'flex',
-          }),
           el(
             'div',
             {
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              gap: '20px',
-              flex: 1,
+              fontSize: `${titleSize}px`,
+              fontWeight: 700,
+              lineHeight: 1.08,
+              letterSpacing: '-0.04em',
+              color: '#fafafa',
+              maxWidth: '980px',
             },
-            [
-              el(
+            headline,
+          ),
+          summary
+            ? el(
                 'div',
                 {
-                  fontSize: `${titleSize}px`,
-                  fontWeight: 700,
-                  lineHeight: 1.12,
-                  letterSpacing: '-0.035em',
-                  color: '#fafafa',
+                  fontSize: '24px',
+                  fontWeight: 400,
+                  lineHeight: 1.5,
+                  letterSpacing: '-0.01em',
+                  color: '#a1a1aa',
+                  maxWidth: '960px',
                 },
-                headline,
-              ),
-              summary
-                ? el(
-                    'div',
-                    {
-                      fontSize: '24px',
-                      fontWeight: 400,
-                      lineHeight: 1.52,
-                      letterSpacing: '-0.01em',
-                      color: '#a1a1aa',
-                      maxWidth: '940px',
-                    },
-                    summary,
-                  )
-                : null,
-            ].filter(Boolean),
-          ),
-        ],
-      ),
-
-      // Bottom anchor: hairline divider, author + @handle left, typographic metadata right
-      el(
-        'div',
-        {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          width: '100%',
-          paddingTop: '28px',
-          borderTop: '1px solid #27272a',
-        },
-        [
+                summary,
+              )
+            : null,
           el(
             'div',
             {
               display: 'flex',
               alignItems: 'center',
-              gap: '14px',
-              fontSize: '21px',
+              gap: '12px',
+              marginTop: '14px',
+              fontSize: '20px',
             },
-            [
-              el('span', { color: '#e4e4e7', fontWeight: 700 }, author),
-              el('span', { color: '#52525b' }, '/'),
-              el('span', { color: accent, fontWeight: 700 }, `@${handle}`),
-            ],
+            isHome
+              ? [
+                  el('span', { color: '#3b82f6', fontWeight: 700 }, `@${handle}`),
+                  ...(byline
+                    ? [
+                        el('span', { color: '#3f3f46' }, '·'),
+                        el('span', { color: '#71717a' }, byline),
+                      ]
+                    : []),
+                ]
+              : [
+                  el('span', { color: '#d4d4d8', fontWeight: 400 }, author),
+                  el('span', { color: '#3f3f46' }, '·'),
+                  el('span', { color: '#3b82f6', fontWeight: 700 }, `@${handle}`),
+                  ...(byline
+                    ? [
+                        el('span', { color: '#3f3f46' }, '·'),
+                        el('span', { color: '#71717a' }, byline),
+                      ]
+                    : []),
+                ],
           ),
-          footItems.length
-            ? el(
-                'div',
-                {
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  fontSize: '19px',
-                  color: '#71717a',
-                },
-                footItems.flatMap((item, idx) =>
-                  idx === 0
-                    ? [el('span', {}, item)]
-                    : [el('span', { color: '#3f3f46' }, '·'), el('span', {}, item)],
-                ),
-              )
-            : null,
         ].filter(Boolean),
       ),
     ],

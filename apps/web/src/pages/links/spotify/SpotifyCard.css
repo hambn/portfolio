@@ -235,13 +235,22 @@
 .sp-player-copy > .sp-artists {
   max-width: 100%;
   overflow-wrap: anywhere;
-  margin-top: 6px;
+  margin-top: 4px;
+}
+.sp-player-copy > .sp-artists a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-bottom: 0;
 }
 .sp-card .sp-player-album {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   font-size: 12px;
   color: var(--sp-muted);
   max-width: 100%;
-  margin-top: 3px;
+  margin-top: 2px;
   overflow-wrap: anywhere;
 }
 .sp-player-album:hover {

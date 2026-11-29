@@ -23,7 +23,7 @@ export async function fetchMedia(
       ...CORS,
       'Content-Type': type,
       'Content-Length': String(bytes.length),
-      'Cache-Control': `public, max-age=${MEDIA_TTL}`,
+      'Cache-Control': `public, max-age=${MEDIA_TTL}, stale-while-revalidate=86400`,
       'X-Content-Type-Options': 'nosniff',
     },
   });

@@ -131,7 +131,7 @@
   color: var(--foreground);
 }
 .palette-item.is-active .palette-kind {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .palette-kind,
 .palette-hint {

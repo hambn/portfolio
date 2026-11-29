@@ -445,12 +445,12 @@
     var(--glass-edge),
     0 14px 34px var(--overlay);
   pointer-events: none;
-  animation: branch-card-in 140ms var(--ease-out);
+  animation: branch-card-in 180ms var(--ease-spring);
 }
 @keyframes branch-card-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px) scale(0.985);
   }
 }
 .git-branch-card.is-edu {
@@ -529,7 +529,7 @@
   .stack-chip.is-linked:hover {
     border-color: var(--primary-ring);
     background: var(--primary-subtle);
-    color: var(--primary);
+    color: var(--primary-text);
   }
 }
 @media (max-width: 639px) {

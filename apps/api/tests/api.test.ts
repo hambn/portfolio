@@ -116,7 +116,7 @@ test('media cache hits, expiration, version invalidation, HEAD and local URL rew
   const response = await handleRequest(request(path), services);
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), new Uint8Array([1, 2, 3]));
   assert.equal(calls, 1);
-  now += 86400001;
+  now += 30 * 86400000 + 1;
   await handleRequest(request(path), services);
   assert.equal(calls, 2);
   services.config.CACHE_VERSION = 'next';

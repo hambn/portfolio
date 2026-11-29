@@ -79,6 +79,8 @@ function LinkedInProfile({ username, apiEndpoint }) {
             <img
               src={banner}
               alt=""
+              width="800"
+              height="200"
               loading="lazy"
               decoding="async"
               onError={() => setFailedBanner(banner)}

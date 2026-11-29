@@ -174,16 +174,15 @@
   top: 0;
   left: 0;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--primary) 13%, var(--hairline));
-  border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
   opacity: 0;
   pointer-events: none;
   will-change: transform, width, height;
   transition:
-    transform 300ms var(--ease-spring),
-    width 300ms var(--ease-spring),
-    height 300ms var(--ease-spring),
-    opacity 180ms var(--ease-spring);
+    transform 320ms var(--ease-spring),
+    width 320ms var(--ease-spring),
+    height 320ms var(--ease-spring),
+    opacity 200ms var(--ease-spring);
 }
 .links-jump-sep {
   width: 1px;
