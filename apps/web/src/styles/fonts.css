@@ -41,15 +41,21 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* What text is set in until the webfont arrives, on Windows: Consolas, scaled
- * from its 0.55em advance to JetBrains Mono's 0.6em and given the same
- * ascent and descent, so the swap moves no line break and no baseline. The
- * other platforms' stand-ins (tokens/typography.css) already match. */
+/* Metric-matched fallbacks across Windows, Linux, Android and macOS so the
+ * swap to JetBrains Mono Variable moves no line breaks and no baselines. */
 @font-face {
   font-family: 'JetBrains Mono Fallback';
   src: local('Consolas');
   size-adjust: 109.13%;
   ascent-override: 93.47%;
   descent-override: 27.49%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('DejaVu Sans Mono'), local('Liberation Mono'), local('Roboto Mono');
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
   line-gap-override: 0%;
 }

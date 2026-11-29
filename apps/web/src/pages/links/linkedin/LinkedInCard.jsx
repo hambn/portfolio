@@ -6,6 +6,7 @@ import { useCardFeed } from '../LinksFeed.jsx';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
 import { useCopy } from '../../../hooks/useCopy.js';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { linkedinUsername } from '@portfolio/shared/linkedin';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
@@ -76,13 +77,11 @@ function LinkedInProfile({ username, apiEndpoint }) {
       >
         <div className="li-banner">
           {banner && banner !== failedBanner && (
-            <img
+            <LazyImage
               src={banner}
               alt=""
               width="800"
               height="200"
-              loading="lazy"
-              decoding="async"
               onError={() => setFailedBanner(banner)}
             />
           )}
@@ -90,14 +89,12 @@ function LinkedInProfile({ username, apiEndpoint }) {
         <div className="li-identity" aria-busy={loading && !profile}>
           <div className="li-avatar-ring">
             {avatar && avatar !== failedAvatar ? (
-              <img
+              <LazyImage
                 className="li-avatar"
                 src={avatar}
                 alt=""
                 width="152"
                 height="152"
-                loading="lazy"
-                decoding="async"
                 onError={() => setFailedAvatar(avatar)}
               />
             ) : (

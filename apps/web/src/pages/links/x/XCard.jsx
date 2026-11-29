@@ -8,6 +8,7 @@ import { xUsername } from '@portfolio/shared/x';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
 import { useCopy } from '../../../hooks/useCopy.js';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 const X_ICON = BRAND_ICON.x;
 const LINK_ICON =
@@ -73,14 +74,12 @@ function XProfile({ username, apiEndpoint }) {
       >
         <div className="x-banner-wrap">
           {banner && banner !== failedBanner ? (
-            <img
+            <LazyImage
               className="x-banner"
               src={banner}
               alt=""
               width={1500}
               height={500}
-              loading="lazy"
-              decoding="async"
               onError={() => setFailedBanner(banner)}
             />
           ) : (
@@ -94,14 +93,12 @@ function XProfile({ username, apiEndpoint }) {
                 give. Hide it from assistive tech and from the tab order. */}
             <a href={href} {...EXTERNAL} className="x-avatar-ring" aria-hidden="true" tabIndex={-1}>
               {avatar && avatar !== failedAvatar ? (
-                <img
+                <LazyImage
                   className="x-avatar"
                   src={avatar}
                   alt=""
                   width={112}
                   height={112}
-                  loading="lazy"
-                  decoding="async"
                   onError={() => setFailedAvatar(avatar)}
                 />
               ) : (

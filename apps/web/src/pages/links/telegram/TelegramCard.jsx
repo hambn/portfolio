@@ -7,6 +7,7 @@ import { useCopy } from '../../../hooks/useCopy.js';
 import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { telegramUsername } from '@portfolio/shared/telegram';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
@@ -82,14 +83,12 @@ function TelegramProfile({ username, apiEndpoint }) {
         <div className="tg-wallpaper">
           <div className="tg-profile" aria-busy={loading && !profile}>
             {photo && photo !== failedPhoto ? (
-              <img
+              <LazyImage
                 className="tg-avatar"
                 src={photo}
                 alt=""
                 width="108"
                 height="108"
-                loading="lazy"
-                decoding="async"
                 onError={() => setFailedPhoto(photo)}
               />
             ) : (

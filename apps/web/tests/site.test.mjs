@@ -151,7 +151,12 @@ test('feeds and crawler hints respect the deployment base', () => {
   assert.ok(notFound.includes('name="robots" content="noindex"'));
   const headers = read('_headers');
   assert.ok(headers.includes('X-Frame-Options: DENY'));
+  assert.ok(headers.includes("require-trusted-types-for 'script'"));
   assert.ok(headers.includes('Cache-Control: public, max-age=31536000, immutable'));
+  const ard = JSON.parse(read('.well-known/ard.json'));
+  assert.ok(Array.isArray(ard.entries) && ard.entries.length >= 3);
+  assert.ok(read('robots.txt').includes(`Agentmap: ${root}/.well-known/ard.json`));
+  assert.ok(read('index.html').includes(`rel="ard" href="${root}/.well-known/ard.json"`));
   // A not-found page claims no URL and describes no entity.
   assert.match(notFound, /<title>not found — /);
   assert.ok(!notFound.includes('rel="canonical"'));

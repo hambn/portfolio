@@ -13,6 +13,7 @@ import { useCardSource } from '../../../hooks/useCardSource.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { ContribGraph, useContributions } from '../../../components/card/ContribGraph.jsx';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
 
@@ -31,8 +32,8 @@ const Mark = ({ size, className }) => (
   </svg>
 );
 
-// Both sources answer with GitLab's own one-element user list.
-const hasUser = (list) => Array.isArray(list) && Boolean(list[0]?.username);
+// Both sources answer with GitLab's own user list (empty when the profile is private).
+const hasUser = (list) => Array.isArray(list) && (list.length === 0 || Boolean(list[0]?.username));
 
 export const GitLabCard = React.memo(function GitLabCard({ username, url, api = false }) {
   const [collapsed, toggleCollapse] = useCollapsed('gl_card_collapsed');
@@ -92,13 +93,11 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
         <div className="gl-profile">
           {profile?.avatar_url ? (
             <a href={href} {...EXTERNAL} className="gl-avatar-link">
-              <img
+              <LazyImage
                 src={cardImage(profile.avatar_url, AVATAR, origin === 'direct')}
                 alt={username}
                 width={AVATAR}
                 height={AVATAR}
-                loading="lazy"
-                decoding="async"
                 className="gl-avatar"
               />
             </a>

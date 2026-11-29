@@ -8,6 +8,7 @@ import { useCopy } from '../../../hooks/useCopy.js';
 import { useSpotifyPlayback } from './useSpotifyPlayback.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
 
@@ -69,14 +70,12 @@ function Artwork({ images, className = '', name = '', size = 44 }) {
   const url = pickImage(images, size);
   const [failed, setFailed] = useState(null);
   return url && url !== failed ? (
-    <img
+    <LazyImage
       className={`sp-art ${className}`}
       src={url}
       alt={name}
       width={size}
       height={size}
-      loading="lazy"
-      decoding="async"
       onError={() => setFailed(url)}
     />
   ) : (

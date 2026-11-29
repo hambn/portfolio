@@ -5,6 +5,7 @@ import { useCollapsed } from '../../../hooks/useCollapsed.js';
 import { useCopy } from '../../../hooks/useCopy.js';
 import { ContribGraph, useContributions } from '../../../components/card/ContribGraph.jsx';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { langColor } from '../../../lib/languages.js';
 import { BRAND_ICON } from '../brandIcons.js';
 import { OCTICON } from './octicons.js';
@@ -141,13 +142,11 @@ function Achievements({ achievements, href, image }) {
               title={badge.count ? `${badge.name} ${badge.count}` : badge.name}
             >
               {badge.image ? (
-                <img
+                <LazyImage
                   src={image(badge.image)}
                   alt={`Achievement: ${badge.name}`}
                   width={64}
                   height={64}
-                  loading="lazy"
-                  decoding="async"
                 />
               ) : (
                 <span className="gh-badge-empty">{badge.name.slice(0, 1)}</span>
@@ -175,14 +174,7 @@ function Organizations({ organizations, image }) {
           <li key={org.login}>
             <a href={org.url} {...EXTERNAL} title={org.login}>
               {org.image ? (
-                <img
-                  src={image(org.image, 32)}
-                  alt={org.login}
-                  width={32}
-                  height={32}
-                  loading="lazy"
-                  decoding="async"
-                />
+                <LazyImage src={image(org.image, 32)} alt={org.login} width={32} height={32} />
               ) : (
                 <Octicon name="organization" size={20} />
               )}
@@ -269,13 +261,11 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
               aria-label={`${login} on GitHub`}
             >
               {profile?.avatar_url ? (
-                <img
+                <LazyImage
                   src={image(profile.avatar_url, AVATAR)}
                   alt=""
                   width={AVATAR}
                   height={AVATAR}
-                  loading="lazy"
-                  decoding="async"
                   className="gh-avatar"
                 />
               ) : (

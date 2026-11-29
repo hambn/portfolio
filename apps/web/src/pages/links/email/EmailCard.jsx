@@ -164,6 +164,8 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
           onFocus={prepare}
           onPointerDown={prepare}
           className="em-form"
+          toolname="send_contact_message"
+          tooldescription="Send a direct email message to Hamed Ghasempour."
           noValidate
         >
           <div className="em-row em-field-row">
@@ -172,11 +174,13 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
             </label>
             <input
               id={fromId}
+              name="from"
               type="email"
               value={from}
               autoComplete="email"
               inputMode="email"
               placeholder="your@email.com"
+              toolparamdescription="Sender email address for receiving a reply."
               onChange={(e) => setFrom(e.target.value)}
               className="em-row-field"
               required
@@ -195,9 +199,11 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
             </label>
             <input
               id={subjectId}
+              name="subject"
               type="text"
               value={subject}
               placeholder="What’s on your mind?"
+              toolparamdescription="Optional short subject line for the message."
               onChange={(e) => setSubject(e.target.value)}
               className="em-row-field"
             />
@@ -207,20 +213,25 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
             <label htmlFor={`${fromId}-website`}>Website</label>
             <input
               id={`${fromId}-website`}
+              name="website"
               type="text"
               tabIndex={-1}
               autoComplete="off"
+              toolparamdescription="Anti-spam honeypot field; leave empty."
               value={honeypot}
               onChange={(e) => setHoneypot(e.target.value)}
             />
           </div>
           <div className="em-message">
             <textarea
+              name="message"
               value={body}
               placeholder="Write your message…"
               aria-label="Message"
+              toolparamdescription="Body text of the message to send (at least 10 characters)."
               rows={4}
               maxLength={5000}
+              required
               onChange={(e) => setBody(e.target.value)}
               className="em-row-field em-body-field"
             />

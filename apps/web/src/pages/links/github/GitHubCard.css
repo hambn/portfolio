@@ -422,16 +422,16 @@
 .gh-skeleton span {
   height: 12px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--gh-btn) 25%, var(--gh-btn-hover) 45%, var(--gh-btn) 65%);
-  background-size: 300% 100%;
-  animation: gh-shimmer 1.4s ease-in-out infinite;
+  background: var(--gh-btn-hover);
+  will-change: opacity;
+  animation: gh-shimmer 1.4s ease-in-out infinite alternate;
 }
 @keyframes gh-shimmer {
   from {
-    background-position: 100% 0;
+    opacity: 0.4;
   }
   to {
-    background-position: 0 0;
+    opacity: 0.9;
   }
 }
 

@@ -36,3 +36,6 @@
 
 /llms-full.txt
   Cache-Control: public, max-age=0, must-revalidate
+
+/.well-known/ard.json
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

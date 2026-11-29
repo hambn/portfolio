@@ -7,6 +7,7 @@ import { useCopy } from '../../../hooks/useCopy.js';
 import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 
 // Steam serves one fixed size per artwork slug, so these are the real pixel
@@ -51,23 +52,19 @@ function StGameRow({ game }) {
   return (
     <a href={storeUrl(game.appid)} {...EXTERNAL} className="st-game-row">
       {game.images?.hero && (
-        <img
+        <LazyImage
           src={mediaUrl(game.images.hero)}
           alt=""
           aria-hidden="true"
-          loading="lazy"
-          decoding="async"
           className="st-game-bg"
         />
       )}
       {game.images?.header ? (
-        <img
+        <LazyImage
           src={mediaUrl(game.images.header)}
           alt={game.name}
           width={HEADER_W}
           height={HEADER_H}
-          loading="lazy"
-          decoding="async"
           className="st-game-art"
         />
       ) : (
@@ -109,14 +106,12 @@ function StFavorite({ game }) {
     <div className="st-favorite">
       {(game.images?.hero || game.images?.header) && (
         <a href={href} {...EXTERNAL} className="st-hero-link">
-          <img
+          <LazyImage
             className="st-hero-img"
             src={mediaUrl(game.images.hero || game.images.header)}
             alt={game.name}
             width={game.images.hero ? HERO_W : HEADER_W}
             height={game.images.hero ? HERO_H : HEADER_H}
-            loading="lazy"
-            decoding="async"
           />
         </a>
       )}
@@ -132,13 +127,11 @@ function StFavorite({ game }) {
             aria-hidden="true"
             tabIndex={-1}
           >
-            <img
+            <LazyImage
               src={mediaUrl(game.images.header)}
               alt=""
               width={HEADER_W}
               height={HEADER_H}
-              loading="lazy"
-              decoding="async"
               className="st-favorite-thumb-img"
             />
           </a>
@@ -211,13 +204,11 @@ function StProfile({ data, profileUrl }) {
     <div className="st-profile" data-status={status}>
       {data.avatar?.large ? (
         <a href={profileUrl} {...EXTERNAL} className="st-avatar-link">
-          <img
+          <LazyImage
             src={mediaUrl(data.avatar.large)}
             alt={data.displayName}
             width={88}
             height={88}
-            loading="lazy"
-            decoding="async"
             className="st-avatar"
           />
         </a>

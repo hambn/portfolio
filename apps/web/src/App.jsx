@@ -10,6 +10,7 @@ import { currentRoute, routeOf } from './lib/router.js';
 import { PortfolioData } from './lib/data.js';
 import { cardKeys, ensureCards } from './lib/siteFeed.js';
 import { routeMetadata, updateDocumentMetadata, updateNotFoundMetadata } from './lib/metadata.js';
+import { registerWebMcpTools } from './lib/webmcp.js';
 
 // How long a navigation waits for the next page's code before showing the
 // loading state in its place.
@@ -83,6 +84,11 @@ export default function App({ initialRoute, initialPage }) {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Register WebMCP tools once the app mounts when the browser supports it.
+  useEffect(() => {
+    registerWebMcpTools();
   }, []);
 
   // Start downloading a route's code and data as soon as a link to it is

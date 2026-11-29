@@ -45,9 +45,24 @@
       }
     </script>
 
-    <!-- Apply the saved theme and collapsed link cards before first paint. -->
+    <!-- Register a default Trusted Types policy, then apply saved theme & collapsed cards before first paint. -->
     <script>
       (function () {
+        if (window.trustedTypes && window.trustedTypes.createPolicy && !window.trustedTypes.defaultPolicy) {
+          try {
+            window.trustedTypes.createPolicy('default', {
+              createHTML: function (s) {
+                return s;
+              },
+              createScriptURL: function (s) {
+                return s;
+              },
+              createScript: function (s) {
+                return s;
+              },
+            });
+          } catch (e) {}
+        }
         try {
           var t = localStorage.getItem('hambn-theme');
           var theme = t === 'light' ? 'light' : 'dark';

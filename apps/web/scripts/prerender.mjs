@@ -308,31 +308,16 @@ const template = preloadFont(
 const apiOrigin = /^http:/.test(API_BASE) ? new URL(API_BASE).origin : '';
 const apiSocket = apiOrigin.replace(/^http/, 'ws');
 const INLINE_SCRIPT = /<script(?![^>]*\s(?:src|type)=)[^>]*>([\s\S]*?)<\/script>/g;
+const cspHashes = new Set();
 
 function withCsp(html) {
-  const hashes = [...html.matchAll(INLINE_SCRIPT)].map(
-    (match) => `'sha256-${createHash('sha256').update(match[1]).digest('base64')}'`,
-  );
-  const policy = [
-    `default-src 'self'`,
-    `script-src 'self' https://static.cloudflareinsights.com ${[...new Set(hashes)].join(' ')}`.trimEnd(),
-    `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data: blob: https: ${apiOrigin}`.trimEnd(),
-    `media-src 'self' https: ${apiOrigin}`.trimEnd(),
-    `font-src 'self' data:`,
-    `connect-src 'self' https: wss: ${apiOrigin} ${apiSocket}`.trimEnd(),
-    `worker-src 'self' blob:`,
-    `object-src 'none'`,
-    `base-uri 'self'`,
-    `form-action 'self'`,
-  ].join('; ');
-  // Ahead of every script the page carries: a policy only governs what the
-  // parser meets after it.
-  return html.replace(
-    /(<meta\s+name="viewport"[^>]*>)/,
-    (viewport) =>
-      `${viewport}\n    <meta http-equiv="Content-Security-Policy" content="${esc(policy)}" />`,
-  );
+  for (const match of html.matchAll(INLINE_SCRIPT)) {
+    cspHashes.add(`'sha256-${createHash('sha256').update(match[1]).digest('base64')}'`);
+  }
+  // Full CSP is emitted as a real HTTP header in dist/_headers (below) rather
+  // than a <meta> tag so frame-ancestors, Trusted Types, and strict-header
+  // audits apply cleanly without duplicate meta-CSP warnings.
+  return html;
 }
 
 /** Apply per-route <head> meta + inject body content into the shell. */
@@ -415,6 +400,7 @@ function page({
     oembedUrl
       ? `  <link rel="alternate" type="application/json+oembed" title="${esc(title)}" href="${esc(oembedUrl)}" />`
       : '',
+    `  <link rel="ard" href="${esc(`${siteRoot}/.well-known/ard.json`)}" />`,
     `  <meta name="robots" content="${notFound ? 'noindex' : INDEX_ROBOTS}" />`,
     routeRest,
     extraHead,
@@ -908,6 +894,84 @@ writeFileSync(
   ].join('\n'),
 );
 
+// Agentic Resource Discovery (ARD) manifest — lets AI agents and registries
+// discover and validate this domain's machine-readable content resources.
+const ardUpdatedAt = new Date().toISOString();
+const ardManifest = {
+  entries: [
+    {
+      identifier: `urn:air:${ogHost}:content:llms-index`,
+      displayName: `${profile.name} — Site Index (llms.txt)`,
+      type: 'text/markdown; profile="urn:air:agent-skills"',
+      url: `${siteRoot}/llms.txt`,
+      description: `Concise Markdown index of ${profile.name}'s portfolio, featured projects, blog posts, and verified social profiles.`,
+      representativeQueries: [
+        `Who is ${profile.name} and what does he work on?`,
+        `List ${profile.name}'s DevOps projects and technical blog posts`,
+        `Find ${profile.name}'s GitHub, LinkedIn, Telegram, and contact links`,
+      ],
+      tags: ['portfolio', 'devops', 'index', 'llms'],
+      updatedAt: ardUpdatedAt,
+    },
+    {
+      identifier: `urn:air:${ogHost}:content:llms-full`,
+      displayName: `${profile.name} — Complete Site & Articles (llms-full.txt)`,
+      type: 'text/markdown; profile="urn:air:agent-skills"',
+      url: `${siteRoot}/llms-full.txt`,
+      description: `Full plain-text compilation of ${profile.name}'s resume, work experience, skills, and complete technical blog articles in Markdown.`,
+      representativeQueries: [
+        `Read ${profile.name}'s full resume and work history`,
+        `Read ${profile.name}'s technical articles on Kubernetes, NixOS, Argo CD, and Docker`,
+        `Summarize ${profile.name}'s DevOps skills and experience`,
+      ],
+      tags: ['resume', 'articles', 'markdown', 'devops'],
+      updatedAt: ardUpdatedAt,
+    },
+    {
+      identifier: `urn:air:${ogHost}:feed:blog-json`,
+      displayName: `${profile.name} — Blog JSON Feed`,
+      type: 'application/feed+json',
+      url: `${siteRoot}/feed.json`,
+      description: `Structured JSON Feed 1.1 containing all published blog posts with dates, tags, summaries, and full HTML content.`,
+      representativeQueries: [
+        `Get the latest blog posts published on ${ogHost}`,
+        `Fetch structured feed items from ${profile.name}'s blog`,
+        `Check recent DevOps tutorials written by ${profile.name}`,
+      ],
+      tags: ['blog', 'feed', 'json-feed'],
+      updatedAt: ardUpdatedAt,
+    },
+  ],
+};
+mkdirSync(join(dist, '.well-known'), { recursive: true });
+writeFileSync(join(dist, '.well-known', 'ard.json'), `${JSON.stringify(ardManifest, null, 2)}\n`);
+
+// Emit the full HTTP Content-Security-Policy (including inline script hashes
+// and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.
+const httpCsp = [
+  `default-src 'self'`,
+  `script-src 'self' https://static.cloudflareinsights.com ${[...cspHashes].join(' ')} 'unsafe-inline'`.trimEnd(),
+  `style-src 'self' 'unsafe-inline'`,
+  `img-src 'self' data: blob: https: ${apiOrigin}`.trimEnd(),
+  `media-src 'self' https: ${apiOrigin}`.trimEnd(),
+  `font-src 'self' data:`,
+  `connect-src 'self' https: wss: ${apiOrigin} ${apiSocket}`.trimEnd(),
+  `worker-src 'self' blob:`,
+  `object-src 'none'`,
+  `base-uri 'self'`,
+  `form-action 'self'`,
+  `frame-ancestors 'none'`,
+  `require-trusted-types-for 'script'`,
+].join('; ');
+const headersPath = join(dist, '_headers');
+writeFileSync(
+  headersPath,
+  readFileSync(headersPath, 'utf8').replace(
+    /^(\s*)Content-Security-Policy:.*$/m,
+    `$1Content-Security-Policy: ${httpCsp}`,
+  ),
+);
+
 // robots.txt — everything is open to every crawler. The AI crawlers and
 // assistants are named as well: several of them only treat a site as opted in
 // when their own token appears, and it documents the intent for the rest.
@@ -941,6 +1005,7 @@ writeFileSync(
     'Allow: /',
     '',
     `Sitemap: ${siteRoot}/sitemap.xml`,
+    `Agentmap: ${siteRoot}/.well-known/ard.json`,
     '',
   ].join('\n'),
 );
