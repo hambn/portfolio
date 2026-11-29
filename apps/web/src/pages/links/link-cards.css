@@ -338,8 +338,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /* a card opening must not drag the scroll position along with it */
-  overflow-anchor: none;
 }
 /* The jump bar scrolls a card to just below itself. */
 .links-item {

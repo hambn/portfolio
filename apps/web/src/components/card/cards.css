@@ -89,6 +89,10 @@ html[data-collapsed~='li'] .sc-body.open[data-card='li'] {
   border-top: 1px solid var(--cg-rule);
 }
 .cg-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(84px, 19cqw, 140px);
   font-size: 12px;
   color: var(--cg-faint);
 }

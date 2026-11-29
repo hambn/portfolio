@@ -86,7 +86,10 @@ function LinkedInProfile({ username, apiEndpoint }) {
             />
           )}
         </div>
-        <div className="li-identity" aria-busy={loading && !profile}>
+        <div
+          className={`li-identity${!profile && !error ? ' is-pending' : ''}`}
+          aria-busy={loading && !profile}
+        >
           <div className="li-avatar-ring">
             {avatar && avatar !== failedAvatar ? (
               <LazyImage

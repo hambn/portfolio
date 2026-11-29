@@ -15,6 +15,7 @@ export function useSpotifyPlayback(endpoint, seed) {
   const seedRef = useRef(seed);
   seedRef.current = seed;
   const generation = seed?.generation ?? 0;
+  const seedStatus = seed?.status ?? 'missing';
 
   useEffect(() => {
     if (!endpoint) return;
@@ -185,7 +186,7 @@ export function useSpotifyPlayback(endpoint, seed) {
       window.removeEventListener('focus', resume);
       window.removeEventListener('online', resume);
     };
-  }, [endpoint, generation]);
+  }, [endpoint, generation, seedStatus]);
 
   return { data, progress, loading, error };
 }

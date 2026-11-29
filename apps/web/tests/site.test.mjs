@@ -153,6 +153,8 @@ test('feeds and crawler hints respect the deployment base', () => {
   assert.ok(headers.includes('X-Frame-Options: DENY'));
   assert.ok(headers.includes("require-trusted-types-for 'script'"));
   assert.ok(headers.includes('Cache-Control: public, max-age=31536000, immutable'));
+  assert.ok(headers.includes('! Content-Security-Policy'));
+  assert.match(headers, /Link: <[^>]+jetbrains-mono[^>]+>; rel=preload; as=font; crossorigin/);
   const ard = JSON.parse(read('ard.json'));
   assert.ok(Array.isArray(ard.entries) && ard.entries.length >= 3);
   // Agents find the manifest through rel="ard", rel="ai-catalog" (Lighthouse

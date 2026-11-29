@@ -982,12 +982,31 @@ const httpCsp = [
   `require-trusted-types-for 'script'`,
 ].join('; ');
 const headersPath = join(dist, '_headers');
+// Emit Link headers on HTML routes so Cloudflare 103 Early Hints starts
+// fetching JetBrains Mono + entry/React scripts while the HTML is in flight.
+const earlyHintLines = [];
+const fontPreloadHref = /<link rel="preload" as="font"[^>]*href="([^"]+)"/.exec(template)?.[1];
+if (fontPreloadHref) {
+  earlyHintLines.push(`  Link: <${fontPreloadHref}>; rel=preload; as=font; crossorigin`);
+}
+for (const match of template.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"/g)) {
+  earlyHintLines.push(`  Link: <${match[1]}>; rel=modulepreload; crossorigin`);
+}
+const earlyHintBlocks = earlyHintLines.length
+  ? [
+      '',
+      ...['/', '/projects/', '/blog/', '/blog/*', '/links/', '/resume/'].map(
+        (routePath) => `${BASE}${routePath}\n${earlyHintLines.join('\n')}`,
+      ),
+      '',
+    ].join('\n')
+  : '';
 writeFileSync(
   headersPath,
   readFileSync(headersPath, 'utf8').replace(
     /^(\s*)Content-Security-Policy:.*$/m,
     `$1Content-Security-Policy: ${httpCsp}`,
-  ),
+  ) + earlyHintBlocks,
 );
 
 // robots.txt — everything is open to every crawler. The AI crawlers and

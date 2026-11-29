@@ -104,6 +104,9 @@
 .gh-body {
   padding: 20px 16px;
 }
+.gh-body.is-loading {
+  min-height: 760px;
+}
 
 /* ── Profile ── */
 .gh-profile {

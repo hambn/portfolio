@@ -338,9 +338,9 @@ export const SteamCard = React.memo(function SteamCard({ handle, url, apiEndpoin
         className={`sc-body ${collapsed ? 'closed' : 'open'}`}
         inert={collapsed ? '' : undefined}
       >
-        {!data && (loading || error) && (
-          <p className="st-status" role="status">
-            {loading ? 'Loading profile…' : 'Profile unavailable. You can still open Steam.'}
+        {!data && (
+          <p className={`st-status${!error ? ' is-pending' : ''}`} role="status">
+            {error ? 'Profile unavailable. You can still open Steam.' : 'Loading profile…'}
           </p>
         )}
         {data && <StProfile data={data} profileUrl={profileUrl} />}

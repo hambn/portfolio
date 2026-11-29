@@ -509,6 +509,9 @@
   color: var(--sp-muted);
   font-size: 13px;
 }
+.sp-empty.is-pending {
+  min-height: 820px;
+}
 .sp-simple-card {
   display: flex;
   align-items: center;

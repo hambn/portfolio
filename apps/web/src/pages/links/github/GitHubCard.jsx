@@ -206,7 +206,7 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
     host: 'github',
     username,
     api,
-    enabled: !collapsed && Boolean(profile?.login),
+    enabled: !collapsed && Boolean(username),
   });
   // Through the media proxy when the API supplied the card, straight from
   // GitHub when the visitor's browser did.
@@ -252,7 +252,7 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
         className={`sc-body ${collapsed ? 'closed' : 'open'}`}
         inert={collapsed ? '' : undefined}
       >
-        <div className="gh-body">
+        <div className={`gh-body${!profile && loading ? ' is-loading' : ''}`}>
           <div className="gh-profile">
             <a
               href={href}

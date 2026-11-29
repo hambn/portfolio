@@ -108,6 +108,22 @@ async function spotifyGet(services: Services, path: string, accessToken: string 
   }
 }
 
+// Spotify attaches a ~185-country `available_markets` array to every track and
+// album (~110 KB of unused JSON in a single `/spotify` payload). Strip it so
+// the card receives only what it renders.
+function stripMarkets<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(stripMarkets) as T;
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (k === 'available_markets') continue;
+      out[k] = stripMarkets(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export async function handle(request: Request, services: Services) {
   // Playback is intentionally uncached and independent of slower library requests.
   if (new URL(request.url).searchParams.get('playback') === '1') {
@@ -205,20 +221,22 @@ export async function handle(request: Request, services: Services) {
       }
     : null;
 
-  return json({
-    status: { ...(status ?? { playing: false }), contextPlaylist },
-    // /me also answers with the account's country, plan and content settings.
-    // The card shows none of them, so only what it does show is passed on.
-    profile: profile && {
-      id: profile.id,
-      display_name: profile.display_name,
-      images: profile.images,
-      followers: profile.followers,
-      external_urls: profile.external_urls,
-    },
-    topTracks,
-    topArtists,
-    recent,
-    playlists: playlists?.items?.filter((p) => p.owner?.id === profile?.id && p.public) ?? [],
-  });
+  return json(
+    stripMarkets({
+      status: { ...(status ?? { playing: false }), contextPlaylist },
+      // /me also answers with the account's country, plan and content settings.
+      // The card shows none of them, so only what it does show is passed on.
+      profile: profile && {
+        id: profile.id,
+        display_name: profile.display_name,
+        images: profile.images,
+        followers: profile.followers,
+        external_urls: profile.external_urls,
+      },
+      topTracks,
+      topArtists,
+      recent,
+      playlists: playlists?.items?.filter((p) => p.owner?.id === profile?.id && p.public) ?? [],
+    }),
+  );
 }

@@ -71,11 +71,24 @@ test('aggregate response rewrites artwork and persists rotated tokens', async ()
         ],
       });
     if (url.includes('currently-playing')) return new Response(null, { status: 204 });
+    if (url.includes('/me/top/tracks'))
+      return Response.json({
+        items: [
+          {
+            id: 't1',
+            name: 'Track',
+            available_markets: ['US', 'GB'],
+            album: { id: 'a1', available_markets: ['US', 'GB'], images: [] },
+          },
+        ],
+      });
     return Response.json({ items: [] });
   };
   const request = new Request('https://api.test/api/spotify');
   const data = await (await handleRequest(request, services)).json();
   assert.match(data.profile.images[0].url, /^\/api\/media\/spotify\//);
+  assert.equal('available_markets' in data.topTracks.items[0], false);
+  assert.equal('available_markets' in data.topTracks.items[0].album, false);
   assert.deepEqual(
     data.playlists.map((playlist: { id: string }) => playlist.id),
     ['mine', 'no-artwork'],

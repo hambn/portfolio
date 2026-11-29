@@ -56,6 +56,9 @@
   font-size: 13px;
   color: var(--st-faint);
 }
+.st-status.is-pending {
+  min-height: 760px;
+}
 
 /* ── Card without an API endpoint: a single link ── */
 .st-simple {

@@ -71,6 +71,9 @@
 .li-identity {
   padding: 0 24px 24px;
 }
+.li-identity.is-pending {
+  min-height: 520px;
+}
 .li-avatar-ring {
   width: var(--li-avatar);
   height: var(--li-avatar);

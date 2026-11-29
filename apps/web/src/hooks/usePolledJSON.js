@@ -26,6 +26,7 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
   const seedRef = useRef(seed);
   seedRef.current = seed;
   const generation = seed?.generation ?? 0;
+  const seedStatus = seed?.status ?? 'missing';
   useEffect(() => {
     if (!url) {
       setLoading(false);
@@ -140,6 +141,6 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
       document.removeEventListener('visibilitychange', resume);
       controller?.abort();
     };
-  }, [url, intervalMs, generation]);
+  }, [url, intervalMs, generation, seedStatus]);
   return { loading, error };
 }

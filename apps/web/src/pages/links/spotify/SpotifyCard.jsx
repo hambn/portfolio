@@ -352,7 +352,7 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
           </section>
         )}
         {!data && (
-          <div className="sp-empty" role="status">
+          <div className={`sp-empty${!error ? ' is-pending' : ''}`} role="status">
             {error
               ? 'Listening activity is unavailable right now.'
               : loading
