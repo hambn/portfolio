@@ -968,7 +968,7 @@ writeFileSync(join(dist, '.well-known', 'ai-catalog.json'), ardJson);
 // and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.
 const httpCsp = [
   `default-src 'self'`,
-  `script-src 'self' https://static.cloudflareinsights.com ${[...cspHashes].join(' ')} 'unsafe-inline'`.trimEnd(),
+  `script-src 'self' ${[...cspHashes].join(' ')} 'unsafe-inline'`.trimEnd(),
   `style-src 'self' 'unsafe-inline'`,
   `img-src 'self' data: blob: https: ${apiOrigin}`.trimEnd(),
   `media-src 'self' https: ${apiOrigin}`.trimEnd(),
