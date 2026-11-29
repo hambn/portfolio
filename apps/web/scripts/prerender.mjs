@@ -679,9 +679,10 @@ for (const { metadata, ogRel, oembedRel } of routeEntries) {
           ]
             .filter(Boolean)
             .join('\n')
-        : metadata.page === 'links' && links.discord?.apiEndpoint
-          ? `  <link rel="preload" as="image" href="${esc(`${API_BASE}/discord/avatar`)}" fetchpriority="high" />`
-          : '',
+        : // No image preload on /links: the Discord avatar's URL depends on
+          // whether the Lanyard socket or the API answers first, so a guessed
+          // preload often went unused while competing with first paint.
+          '',
       jsonLd: JSON.stringify(
         pageGraph(
           metadata,
@@ -975,7 +976,9 @@ writeFileSync(
 // robots.txt — everything is open to every crawler. The AI crawlers and
 // assistants are named as well: several of them only treat a site as opted in
 // when their own token appears, and it documents the intent for the rest.
-// The Sitemap line stays on the same origin as everything else.
+// The Sitemap line stays on the same origin as everything else. No
+// `Agentmap:` line: crawlers reject unknown directives, and agents already find
+// the ARD manifest through rel="ard" and /.well-known/ard.json.
 const AI_AGENTS = [
   'GPTBot',
   'OAI-SearchBot',
@@ -1005,7 +1008,6 @@ writeFileSync(
     'Allow: /',
     '',
     `Sitemap: ${siteRoot}/sitemap.xml`,
-    `Agentmap: ${siteRoot}/.well-known/ard.json`,
     '',
   ].join('\n'),
 );

@@ -345,21 +345,43 @@
 .links-item {
   scroll-margin-top: 116px;
 }
-.links-item.is-target .link-card::after {
-  animation: link-card-pulse 880ms var(--ease-spring);
+/* The card a jump lands on flashes a brighter ring: a second ring laid over
+   the resting one and faded in and out, opacity only, so the compositor runs
+   it rather than relaying out a border on every frame. */
+.links-item.is-target .link-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 2px solid var(--primary);
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  animation: link-card-pulse 880ms var(--ease-default);
 }
 @keyframes link-card-pulse {
-  0% {
-    border-width: 1px;
-    border-color: var(--card-ring);
-  }
   24% {
-    border-width: 2px;
-    border-color: var(--primary);
+    opacity: 1;
   }
   100% {
-    border-width: 1px;
-    border-color: var(--card-ring);
+    opacity: 0;
+  }
+}
+
+/* A lazy image fades in once it has loaded instead of popping in. An
+   animation, not a transition, so it leaves each image's own transitions
+   alone, and with only a start frame it ends at whatever opacity the image's
+   class sets. */
+.links-list img[data-lazy]:not([data-loaded]) {
+  opacity: 0;
+}
+.links-list img[data-lazy][data-loaded] {
+  animation: lazy-image-in 240ms var(--ease-default);
+}
+@keyframes lazy-image-in {
+  from {
+    opacity: 0;
   }
 }
 

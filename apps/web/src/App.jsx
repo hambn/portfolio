@@ -4,11 +4,11 @@ import Shell from './components/Shell.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ErrorState from './components/ErrorState.jsx';
 import NotFound from './components/NotFound.jsx';
-import { pageComponent, pages, preloadPage } from './pages/index.js';
+import { pageComponent, pages, preloadPage, warmLightPages, warmPages } from './pages/index.js';
 
 import { currentRoute, routeOf } from './lib/router.js';
 import { PortfolioData } from './lib/data.js';
-import { cardKeys, ensureCards } from './lib/siteFeed.js';
+import { cardKeys, ensureCards, warmSite } from './lib/siteFeed.js';
 import { routeMetadata, updateDocumentMetadata, updateNotFoundMetadata } from './lib/metadata.js';
 import { registerWebMcpTools } from './lib/webmcp.js';
 
@@ -91,9 +91,17 @@ export default function App({ initialRoute, initialPage }) {
     registerWebMcpTools();
   }, []);
 
+  // Once the visitor has interacted and the first page has finished loading,
+  // fetch what the other pages open with (lib/siteFeed.js gates it behind
+  // interaction, load and idle time, so the initial load never competes with
+  // it); keyboard and palette navigation then swap pages without a download.
+  useEffect(() => {
+    warmSite({ content: PortfolioData, preload: warmPages, preloadLight: warmLightPages });
+  }, []);
+
   // Start downloading a route's code and data as soon as a link to it is
   // pointed at, touched or focused, so the click that follows finds it ready
-  // without wasting initial-load bandwidth on unvisited routes.
+  // even before the idle warm-up above has run.
   useEffect(() => {
     const warmedData = new Set();
     const warmRouteData = (target) => {

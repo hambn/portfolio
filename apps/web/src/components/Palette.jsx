@@ -8,6 +8,7 @@ import { PortfolioData } from '../lib/data.js';
 import { feedHref, navigate } from '../lib/router.js';
 import { REPO } from './Footer.jsx';
 import { toggleTheme } from './Nav.jsx';
+import { warmLightPages } from '../pages/index.js';
 
 export default function Palette({ go, onClose }) {
   const [query, setQuery] = useState('');
@@ -17,6 +18,11 @@ export default function Palette({ go, onClose }) {
   const { data: projectsData } = useContent('projects');
   const listRef = useRef(null);
   const pointer = useRef({ x: -1, y: -1 });
+
+  // Most commands open a page: fetch the small route chunks while one is picked.
+  useEffect(() => {
+    warmLightPages();
+  }, []);
 
   // Closing hands focus back to whatever had it, unless a command moved it.
   useEffect(() => {

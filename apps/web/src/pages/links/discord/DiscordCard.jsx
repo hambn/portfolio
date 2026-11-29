@@ -255,7 +255,12 @@ export function DiscordCard({ userId, apiEndpoint }) {
             )}
           </div>
 
-          <a href={profileUrl} {...EXTERNAL} className="dc-open-btn">
+          <a
+            href={profileUrl}
+            {...EXTERNAL}
+            className="dc-open-btn"
+            aria-label="View profile on Discord"
+          >
             <DcIcon size={13} color="currentColor" />
             <span>View profile</span>
           </a>

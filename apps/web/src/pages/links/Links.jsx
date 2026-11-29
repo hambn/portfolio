@@ -29,6 +29,9 @@ import { SteamCard } from './steam/SteamCard.jsx';
 // Fetches the cards' images ahead of a visit; called by warmPages().
 export { warm } from './warm.js';
 
+// How long a deep-linked card is held in place while the page fills in.
+const DEEP_LINK_HOLD_MS = 6000;
+
 const PRESENCE_LABEL = {
   online: 'online on discord',
   idle: 'idle on discord',
@@ -136,22 +139,48 @@ export default function Links({ route }) {
 
   // Deep-link support: `/links/<service>/`, `/links/?card=discord`, or `/links/#card-dc`.
   useEffect(() => {
-    if (!cards.length) return;
+    if (!cards.length) return undefined;
     const param = new URLSearchParams(window.location.search).get('card')?.toLowerCase() || '';
     const hash = window.location.hash.replace(/^#card-/, '').toLowerCase();
     const target =
       cards.find((c) => c.slug === serviceSlug) ||
       cards.find((c) => c.slug === param || c.id === param) ||
       cards.find((c) => c.id === hash || c.slug === hash);
-    if (!target) return;
+    if (!target) return undefined;
     writeCollapsed(`${target.id}_card_collapsed`, false);
-    window.requestAnimationFrame(() => {
-      const el = document.getElementById(`card-${target.id}`);
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+    // The cards above the target fill in as their data arrives, pushing it
+    // thousands of pixels back down the page. Until the visitor takes over
+    // (or a few seconds pass), bring it back each time the list grows.
+    const list = document.querySelector('.links-list');
+    let el = null;
+    let first = true;
+    const observer =
+      list && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (first) first = false;
+            else el?.scrollIntoView({ behavior, block: 'start' });
+          })
+        : null;
+    const release = () => observer?.disconnect();
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    inputs.forEach((type) => window.addEventListener(type, release, { passive: true }));
+    const timer = window.setTimeout(release, DEEP_LINK_HOLD_MS);
+    const frame = window.requestAnimationFrame(() => {
+      el = document.getElementById(`card-${target.id}`);
       if (!el) return;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      el.scrollIntoView({ behavior, block: 'start' });
       pulseCard(el);
+      observer?.observe(list);
     });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      inputs.forEach((type) => window.removeEventListener(type, release));
+      release();
+    };
   }, [cards, serviceSlug]);
 
   const rawStatus =

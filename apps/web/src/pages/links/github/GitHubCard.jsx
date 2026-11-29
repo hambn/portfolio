@@ -283,12 +283,17 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
               )}
             </a>
             <div className="gh-ident">
-              <a href={href} {...EXTERNAL} className="gh-name">
+              <a
+                href={href}
+                {...EXTERNAL}
+                className="gh-name"
+                aria-label={`${profile?.name || login} on GitHub`}
+              >
                 {profile?.name || login}
               </a>
               <div className="gh-login">{login}</div>
             </div>
-            <a href={href} {...EXTERNAL} className="gh-btn gh-follow">
+            <a href={href} {...EXTERNAL} className="gh-btn gh-follow" aria-label="Follow on GitHub">
               Follow
             </a>
           </div>
@@ -378,7 +383,11 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
             <section className="gh-section" aria-label="Profile README">
               <div className="gh-box gh-readme">
                 <div className="gh-readme-path">
-                  <a href={`https://github.com/${login}/${login}`} {...EXTERNAL}>
+                  <a
+                    href={`https://github.com/${login}/${login}`}
+                    {...EXTERNAL}
+                    aria-label={`${login}/${login} on GitHub`}
+                  >
                     {login}
                   </a>
                   <span> / </span>README<span className="gh-muted">.md</span>

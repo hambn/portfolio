@@ -246,9 +246,10 @@ with `apps/`, `packages/` or `content/`.
 - **node_modules is hoisted to the repo root**, outside the Vite root, so
   `index.html` never references `/node_modules/` paths. Package assets are
   imported from CSS/JS (Vite resolves them). The upright JetBrains Mono file
-  is preloaded by the prerender and declared `font-display: block`, so the
-  first paint is already in the real face (no fallback-then-swap flash);
-  Chrome holds that paint for it, a deliberate ~80-100 ms on a cold visit.
+  is preloaded by the prerender and declared `font-display: swap`; until it
+  arrives text is set in 'JetBrains Mono Fallback' (a metric-matched local
+  face, listed before any installed JetBrains Mono in `--font-mono`), so the
+  swap moves no line breaks and causes no layout shift.
 - **Self-hosted.** One variable font (JetBrains Mono) is bundled and `mermaid`
   is lazy-loaded — no third-party CDN.
 - **Fonts declare their own `@font-face`.** `@fontsource-variable` package

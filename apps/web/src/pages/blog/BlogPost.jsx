@@ -1,6 +1,6 @@
 // BlogPost.jsx — single post view: the build's rendered HTML, TOC + scrollspy,
 // code/permalink copy, and on-demand Mermaid diagrams.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PortfolioData } from '../../lib/data.js';
 import { REPO } from '../../components/Footer.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -150,13 +150,34 @@ async function handleArticleClick(event) {
   }
 }
 
-/** Extract h2/h3 headings from the rendered post HTML for the table of contents. */
-function collectHeadings(root) {
-  return [...root.querySelectorAll('h2[id], h3[id]')].map((el) => {
-    const clone = el.cloneNode(true);
-    clone.querySelectorAll('.heading-anchor').forEach((a) => a.remove());
-    return { id: el.id, text: clone.textContent.trim(), level: Number(el.tagName[1]) };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decodeEntities = (text) =>
+  text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (whole, name) => {
+    if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? whole;
+    const hex = name[1] === 'x' || name[1] === 'X';
+    const code = hex ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return Number.isInteger(code) && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
+
+/**
+ * The h2/h3 headings of a post's rendered HTML, for the table of contents.
+ * Read from the string rather than the DOM so the prerender draws the list
+ * too: added after hydration, it pushed the whole article down (CLS 0.04).
+ */
+function collectHeadings(html) {
+  const headings = [];
+  const pattern = /<h([23])\b[^>]*?\sid="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/gi;
+  for (const [, level, id, inner] of (html || '').matchAll(pattern)) {
+    const text = inner
+      .replace(/<a\b[^>]*class="heading-anchor"[^>]*>[\s\S]*?<\/a>/gi, '')
+      .replace(/<[^>]+>/g, '');
+    headings.push({
+      id: decodeEntities(id),
+      text: decodeEntities(text).trim(),
+      level: Number(level),
+    });
+  }
+  return headings;
 }
 
 // A neighbouring post, at the foot of the one being read. `hotkey` is the key
@@ -182,7 +203,6 @@ function PostStep({ post, hotkey, newer = false }) {
 export default function PostView({ post, older, newer, onBack }) {
   const ref = useRef(null);
   const [html, setHtml] = useState(() => PortfolioData.peekPost(post.slug));
-  const [toc, setToc] = useState([]);
   const [activeId, setActiveId] = useState('');
   const [linkCopied, copyPostLink] = useCopy(
     typeof window !== 'undefined' ? window.location.href : '',
@@ -225,8 +245,7 @@ export default function PostView({ post, older, newer, onBack }) {
       if (wanted) root.querySelector(`[id="${CSS.escape(wanted)}"]`)?.scrollIntoView();
     }
 
-    const headings = collectHeadings(root);
-    setToc(headings);
+    const headings = collectHeadings(html);
     setActiveId(headings[0]?.id || '');
 
     let spy;
@@ -262,6 +281,7 @@ export default function PostView({ post, older, newer, onBack }) {
     };
   }, [html]);
 
+  const toc = useMemo(() => collectHeadings(html), [html]);
   const showToc = toc.length >= 2;
   const tocList = showToc && (
     <ol className="post-toc-list">

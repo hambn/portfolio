@@ -28,6 +28,9 @@ jobs:
           name: web-dist
           path: apps/web/dist
           retention-days: 1
+          # v4 drops dotfiles by default, which silently removed .well-known/
+          # (the ARD manifest) from every deploy.
+          include-hidden-files: true
 
   deploy:
     needs: build
