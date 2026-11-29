@@ -343,6 +343,37 @@
 .links-item {
   scroll-margin-top: 116px;
 }
+/* Skip layout, paint, and off-screen brand font downloads (e.g. 66 KB GitLab
+   Sans) for open cards well below the fold until the visitor scrolls near them.
+   Intrinsic heights match each card's loaded height so scrollbar & CLS stay calm. */
+#card-gh:has(.sc-body.open) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 927px;
+}
+#card-gl:has(.sc-body.open) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 333px;
+}
+#card-li:has(.sc-body.open) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 823px;
+}
+#card-sp:has(.sc-body.open) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 927px;
+}
+#card-st:has(.sc-body.open) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 921px;
+}
+html[data-collapsed~='gh'] #card-gh,
+html[data-collapsed~='gl'] #card-gl,
+html[data-collapsed~='li'] #card-li,
+html[data-collapsed~='sp'] #card-sp,
+html[data-collapsed~='st'] #card-st {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+}
 /* The card a jump lands on flashes a brighter ring: a second ring laid over
    the resting one and faded in and out, opacity only, so the compositor runs
    it rather than relaying out a border on every frame. */
@@ -566,6 +597,21 @@
   }
   .links-item {
     scroll-margin-top: 112px;
+  }
+  #card-gh:has(.sc-body.open) {
+    contain-intrinsic-size: auto 1157px;
+  }
+  #card-gl:has(.sc-body.open) {
+    contain-intrinsic-size: auto 273px;
+  }
+  #card-li:has(.sc-body.open) {
+    contain-intrinsic-size: auto 767px;
+  }
+  #card-sp:has(.sc-body.open) {
+    contain-intrinsic-size: auto 995px;
+  }
+  #card-st:has(.sc-body.open) {
+    contain-intrinsic-size: auto 847px;
   }
 }
 /* One row of logos: a phone's bar always, and any bar once it has docked. The
