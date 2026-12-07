@@ -17,19 +17,19 @@
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@fontsource-variable/roboto": "^5.3.0",
     "@portfolio/shared": "*",
-    "mermaid": "^12.4.0",
+    "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@fontsource/jetbrains-mono": "^5.3.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@resvg/resvg-wasm": "^2.6.2",
     "esbuild": "^0.28.2",
     "highlight.js": "^11.12.0",
-    "marked": "^18.3.0",
+    "marked": "^18.4.0",
     "parse5": "^8.1.1",
-    "satori": "^0.63.2",
-    "vite": "^8.4.0"
+    "satori": "^0.64.3",
+    "vite": "^8.4.1"
   }
 }
