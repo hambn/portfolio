@@ -1,9 +1,5 @@
-// siteFeed — the one API request the site makes for everything it shows.
-//
-// The API's /site route answers every link card and the projects listing in
-// one response. Whichever page opens first asks for it during an idle moment
-// (warmSite), and the answer is held here for the rest of the visit, so the
-// links and projects pages render from memory instead of asking again.
+// Shared /site batches for the requested cards and projects. A route can
+// start its batch on link intent without requesting unrelated pages' data.
 //
 // Every entry keeps the max-age its own route would have sent. A page that
 // needs an entry asks with ensureCards(): entries still fresh cost nothing,
@@ -37,15 +33,14 @@ const CARD_KEYS = {
 const DIRECT_CAPABLE = new Set(['github', 'gitlab']);
 
 /** The batch entries the configured link cards read. */
-export function cardKeys(config, { live = true } = {}) {
+export function ensureLinkCards(config) {
   const keys = Object.entries(CARD_KEYS).flatMap(([key, cards]) => {
     if (!config?.[key]) return [];
     if (DIRECT_CAPABLE.has(key) && !config[key].apiEndpoint) return [];
     return cards;
   });
-  // The simple Spotify card has no API endpoint and so nothing to seed.
-  if (live && config?.spotify?.userId && config.spotify.apiEndpoint) keys.push('spotify');
-  return keys;
+  // Projects share the cacheable batch; live Spotify playback stays separate.
+  ensureCards([...keys, 'projects']);
 }
 
 const PENDING = Object.freeze({ status: 'pending', generation: 0 });
@@ -172,19 +167,6 @@ export function ensureCards(keys, { force = false } = {}) {
   request(wanted);
 }
 
-/** Resolves once none of `keys` is waiting on a request. */
-export function settled(keys) {
-  return new Promise((done) => {
-    const check = () => {
-      if (keys.some((key) => inFlight.has(key))) return;
-      listeners.delete(check);
-      done();
-    };
-    listeners.add(check);
-    check();
-  });
-}
-
 /**
  * One entry as a seed, in the shape usePolledJSON expects: `pending` while a
  * request that covers it is in flight, `ready` with its data and age, or
@@ -221,75 +203,5 @@ export function useSiteCard(key) {
     subscribe,
     () => cardSeed(key),
     () => PENDING,
-  );
-}
-
-const idle = (task) =>
-  typeof requestIdleCallback === 'function'
-    ? requestIdleCallback(task, { timeout: 3000 })
-    : setTimeout(task, 1200);
-
-// The page's own images and fonts come first: nothing is prefetched until the
-// browser has finished loading them, or has taken this long over it.
-const LOAD_WAIT_MS = 4000;
-function afterLoad(task) {
-  if (document.readyState === 'complete') return task();
-  let ran = false;
-  const run = () => {
-    if (ran) return;
-    ran = true;
-    clearTimeout(timer);
-    removeEventListener('load', run);
-    task();
-  };
-  const timer = setTimeout(run, LOAD_WAIT_MS);
-  addEventListener('load', run);
-}
-
-const INTERACTION_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'scroll'];
-function afterInteraction(task) {
-  let ran = false;
-  const run = () => {
-    if (ran) return;
-    ran = true;
-    for (const type of INTERACTION_EVENTS) removeEventListener(type, run, true);
-    task();
-  };
-  for (const type of INTERACTION_EVENTS)
-    addEventListener(type, run, { capture: true, passive: true });
-}
-
-let warmed = false;
-/**
- * Once per visit, after the first real visitor interaction and page load: ask
- * the API for everything the other pages show, and fetch the content and code
- * they open with, so moving between pages waits on nothing. Deferring behind
- * interaction keeps initial page loads free of cross-route network contention.
- */
-export function warmSite({ content, preload, preloadLight }) {
-  if (warmed || typeof window === 'undefined') return;
-  warmed = true;
-  const conn = navigator.connection;
-  if (conn?.saveData || /^(slow-2g|2g|3g)$/.test(conn?.effectiveType || '')) return;
-  const isTouch = window.matchMedia?.('(hover: none)').matches;
-  afterInteraction(() =>
-    afterLoad(() =>
-      idle(() => {
-        // Lightweight JSON + route chunks warm on both desktop and fast phones
-        // so tapping Projects, Blog, or Resume swaps in under one frame.
-        for (const load of [content.getBlogIndex, content.getProjects, content.getResume])
-          load().catch(() => {});
-        if (isTouch) {
-          if (preloadLight) idle(preloadLight);
-          return;
-        }
-        content
-          .getLinks()
-          // Spotify playback is only worth asking for on the page that shows it.
-          .then((config) => ensureCards([...cardKeys(config, { live: false }), 'projects']))
-          .catch(() => {});
-        idle(preload);
-      }),
-    ),
   );
 }

@@ -13,6 +13,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { GIT_HOSTS, featuredProjects, projectAccounts } from '@portfolio/shared/projects';
 import { PortfolioData } from '../../lib/data.js';
+import { useContent } from '../../hooks/useContent.js';
 import { ensureCards, useSiteCard } from '../../lib/siteFeed.js';
 import { storage } from '../../lib/storage.js';
 import Icon from '../../components/Icon.jsx';
@@ -171,7 +172,7 @@ function ProjectCard({ project, featured = false }) {
 
 export default function Projects() {
   // First render is content only, exactly what the prerendered HTML holds.
-  const [content, setContent] = useState(() => PortfolioData.peek('projects'));
+  const { data: content } = useContent('projects');
   const [answer, setAnswer] = useState(null);
   // Fresh from the visit's one API request when another page already made it;
   // otherwise this asks for it now (during render, so the entry reads as
@@ -214,10 +215,7 @@ export default function Projects() {
     if (last && Date.now() - Date.parse(last.updatedAt) < DIRECT_TTL_MS) return undefined;
     setDirect('loading');
     PortfolioData.getProjects()
-      .then((loaded) => {
-        if (alive) setContent(loaded);
-        return loadProjectsDirect(loaded);
-      })
+      .then(loadProjectsDirect)
       .then((data) => {
         if (!alive) return;
         const merged = merge(data, stored());
@@ -237,9 +235,12 @@ export default function Projects() {
   // the page already shows the last answer.
   const status =
     feed.status === 'pending' || direct === 'loading' ? 'loading' : usable ? 'ready' : 'failed';
-  const shown = view(content, answer);
+  const shown = useMemo(() => view(content, answer), [content, answer]);
   const featured = shown?.featured || [];
-  const rawSections = (shown?.sections || []).filter((section) => section.repos?.length);
+  const rawSections = useMemo(
+    () => (shown?.sections || []).filter((section) => section.repos?.length),
+    [shown],
+  );
   const languages = useMemo(() => {
     const counts = new Map();
     for (const section of rawSections) {

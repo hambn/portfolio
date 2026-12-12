@@ -3,6 +3,13 @@
 
 const BASE_PATH = import.meta.env.BASE_URL.replace(/\/+$/, '');
 
+// Skip speculative work on metered and slow connections. Actual navigation
+// still starts its required code and content in parallel.
+export function canPrefetch() {
+  const connection = navigator.connection;
+  return !connection?.saveData && !/^(slow-2g|2g|3g)$/.test(connection?.effectiveType);
+}
+
 /**
  * URL for a route ("home", "blog/my-post", "blog?tag=infra"). The canonical
  * form ends in a slash, matching the prerendered <link rel="canonical"> and

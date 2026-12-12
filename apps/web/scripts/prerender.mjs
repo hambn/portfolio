@@ -205,7 +205,7 @@ const server = await createServer({
   root,
   configFile: false,
   base: BASE || '/',
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, hmr: false, ws: false },
   appType: 'custom',
   esbuild: { jsx: 'transform', jsxFactory: 'React.createElement', jsxFragment: 'React.Fragment' },
 });
@@ -295,8 +295,8 @@ const template = preloadFont(
   );
 
 /* ── Content-Security-Policy ──
- * GitHub Pages sends no headers of its own, so the policy ships as a <meta> in
- * each page. Scripts run only from this origin, plus the few inline ones the
+ * Cloudflare and nginx serve the same build-generated HTTP policy.
+ * Scripts run only from this origin, plus the few inline ones the
  * page carries, each allowed by the hash of its exact text: markup that gets
  * injected some other way (a post, an API answer) cannot run a script, load a
  * plugin or repoint relative URLs. Styles stay open to inline use, which React
@@ -311,7 +311,10 @@ const INLINE_SCRIPT = /<script(?![^>]*\s(?:src|type)=)[^>]*>([\s\S]*?)<\/script>
 const cspHashes = new Set();
 
 function withCsp(html) {
-  for (const match of html.matchAll(INLINE_SCRIPT)) {
+  // Only the build-controlled head may authorize scripts. Never sign markup
+  // inside the rendered post or page body.
+  const head = html.slice(0, html.indexOf('</head>'));
+  for (const match of head.matchAll(INLINE_SCRIPT)) {
     cspHashes.add(`'sha256-${createHash('sha256').update(match[1]).digest('base64')}'`);
   }
   // Full CSP is emitted as a real HTTP header in dist/_headers (below) rather
@@ -336,7 +339,10 @@ function page({
 }) {
   // Trailing slash matches how GitHub Pages serves directory index.html files.
   const url = abs(path);
-  const data = { profile };
+  const data = { profile: { ...profile, discordEnabled: Boolean(links.discord?.userId) } };
+  // A 404 has no structured data of its own. Preserve the author for the
+  // first real page reached via client navigation from that document.
+  if (notFound) data.person = personLd;
   // The not-found page shares home's path but renders none of its content.
   const home = !path && !notFound;
   if (home || path === 'resume') data.resume = resume;
@@ -345,7 +351,7 @@ function page({
     data.recentPosts = posts.slice(0, 3).map(({ slug, title, date }) => ({ slug, title, date }));
     data.blogTags = blogTags;
   }
-  if (['projects', 'links', 'resume'].includes(path)) data.links = links;
+  if (path === 'links' || path === 'resume') data.links = links;
   if (path === 'projects') data.projects = projects;
   if (path === 'blog' || path?.startsWith('blog/')) data.blogIndex = postIndex;
   if (path?.startsWith('blog/')) {
@@ -487,7 +493,6 @@ function minimalRedirectFallback(service) {
     <meta name="robots" content="noindex" />
     <meta http-equiv="refresh" content="0;url=${esc(service.url)}" />
     <title>${esc(service.label)}</title>
-    <script>window.location.replace(${JSON.stringify(service.url)});</script>
   </head>
   <body>
     <p>Redirecting to <a href="${esc(service.url)}" rel="noopener noreferrer">${esc(service.url)}</a>…</p>
@@ -968,7 +973,8 @@ writeFileSync(join(dist, '.well-known', 'ai-catalog.json'), ardJson);
 // and Trusted Types) in dist/_headers so Cloudflare serves it as an HTTP header.
 const httpCsp = [
   `default-src 'self'`,
-  `script-src 'self' ${[...cspHashes].join(' ')} 'unsafe-inline'`.trimEnd(),
+  `script-src 'self' ${[...cspHashes].join(' ')}`.trimEnd(),
+  `script-src-attr 'none'`,
   `style-src 'self' 'unsafe-inline'`,
   `img-src 'self' data: blob: https: ${apiOrigin}`.trimEnd(),
   `media-src 'self' https: ${apiOrigin}`.trimEnd(),
@@ -979,6 +985,7 @@ const httpCsp = [
   `base-uri 'self'`,
   `form-action 'self'`,
   `frame-ancestors 'none'`,
+  `trusted-types portfolio-jsonld portfolio-post dompurify default`,
   `require-trusted-types-for 'script'`,
 ].join('; ');
 const headersPath = join(dist, '_headers');

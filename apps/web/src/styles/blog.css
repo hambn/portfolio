@@ -4,7 +4,7 @@
 .markdown-body {
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.75;
   word-spacing: var(--word-prose);
   word-wrap: break-word;
@@ -84,6 +84,7 @@
 
 /* ── Body text ── */
 .markdown-body p {
+  text-wrap: pretty;
   margin: 0 0 1.1em;
   color: var(--foreground-muted);
 }
@@ -1148,6 +1149,7 @@
   }
 }
 .post-title {
+  text-wrap: balance;
   font-size: clamp(1.35rem, 3.2vw, 1.65rem);
   font-weight: 700;
   letter-spacing: -0.02em;

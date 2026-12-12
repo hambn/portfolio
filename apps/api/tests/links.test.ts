@@ -192,6 +192,8 @@ test('batch honours HEAD, OPTIONS and rejects other methods', async () => {
   const head = await handleRequest(request('/links', 'HEAD'), services);
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
+  assert.equal(head.headers.get('Content-Length'), null);
+  assert.equal(head.headers.get('Cache-Control'), 'no-store');
   assert.equal((await handleRequest(request('/links', 'OPTIONS'), services)).status, 200);
   const post = await handleRequest(request('/links', 'POST'), services);
   assert.equal(post.status, 405);

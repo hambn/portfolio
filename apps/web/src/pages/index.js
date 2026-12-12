@@ -2,6 +2,9 @@
 // shell plus only the page being viewed. main.jsx loads the entry route before
 // hydration; other routes load when opened.
 import { lazy } from 'react';
+import { PortfolioData } from '../lib/data.js';
+import { ensureCards, ensureLinkCards } from '../lib/siteFeed.js';
+import { canPrefetch } from '../lib/router.js';
 
 const ASSET_RELOAD_PARAM = '__asset_reload';
 
@@ -48,7 +51,7 @@ const loaders = {
   resume: () => import('./resume/Resume.jsx'),
 };
 
-export const pages = Object.fromEntries(
+const pages = Object.fromEntries(
   Object.entries(loaders).map(([key, load]) => [key, lazy(() => loadWithRecovery(load))]),
 );
 
@@ -60,12 +63,11 @@ const chosen = {};
 /**
  * Start a route chunk download now. `recover` is for a page that is about to
  * be shown (the entry route, a navigation): a chunk the deploy replaced then
- * reloads the document. A speculative download (a pointed-at link, the idle
- * warm-up) just fails quietly, so being offline never reloads the page being
- * read.
+ * reloads the document. Speculative downloads fail quietly, so being offline
+ * never reloads the page being read.
  */
 export function preloadPage(page, { recover = false } = {}) {
-  if (!loaders[page]) return undefined;
+  if (!Object.hasOwn(loaders, page)) return undefined;
   const load = recover ? loadWithRecovery(loaders[page]) : loaders[page]();
   return load.then((module) => {
     loaded[page] = module.default;
@@ -78,22 +80,43 @@ export function preloadPage(page, { recover = false } = {}) {
  * fonts), safe for both desktop and mobile fast connections.
  */
 export function warmLightPages() {
+  if (!canPrefetch()) return;
   return Promise.all(
     ['home', 'projects', 'blog', 'resume'].map((page) => preloadPage(page).catch(() => null)),
   );
 }
 
-/**
- * Get every page ready to open at once: its code and styles, plus whatever
- * each page module's optional `warm` export asks for. Link card brand fonts
- * load on demand with `font-display: swap` instead of forcing 150 KB of
- * unused font downloads on Home/Blog visits.
- */
-export function warmPages() {
-  const modules = Object.keys(loaders).map((page) => preloadPage(page).catch(() => null));
-  return Promise.all(modules).then((loadedModules) =>
-    Promise.all(loadedModules.map((module) => Promise.resolve(module?.warm?.()).catch(() => {}))),
-  );
+// Only posts and link services have detail routes. Unknown paths must not
+// render an unrelated page (or resolve a property inherited from Object).
+export function pageOf(route) {
+  const [page, detail, extra] = route.split('/');
+  if (!Object.hasOwn(pages, page) || extra !== undefined) return null;
+  return !detail || page === 'blog' || page === 'links' ? page : null;
+}
+
+// Start code and static data together, both on link intent and on navigation
+// without a preceding hover (keyboard, back/forward). Never wait for live data.
+export function prepareRoute(route, { recover = false } = {}) {
+  const page = pageOf(route);
+  if (!page) return Promise.resolve();
+  const tasks = [preloadPage(page, { recover })];
+  if (page === 'home' || page === 'resume') tasks.push(PortfolioData.getResume());
+  if (page === 'blog' || (page === 'home' && !PortfolioData.peek('recentPosts')))
+    tasks.push(PortfolioData.getBlogIndex());
+  const slug = route.split('/')[1];
+  if (page === 'blog' && slug) tasks.push(PortfolioData.getPostHtml(slug));
+  if (page === 'projects') {
+    tasks.push(PortfolioData.getProjects());
+    ensureCards(['projects']);
+  }
+  if (page === 'links' || page === 'resume') {
+    tasks.push(
+      PortfolioData.getLinks().then((config) => {
+        if (page === 'links') ensureLinkCards(config);
+      }),
+    );
+  }
+  return Promise.all(tasks);
 }
 
 /**

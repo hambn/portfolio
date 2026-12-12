@@ -15,19 +15,15 @@ const paths = [
   '/blog/welcome/index.html',
 ];
 
-const EXTERNAL_PROVIDERS = [
-  'https://api.github.com/**',
-  'https://pinned.berrysauce.dev/**',
-  'https://github-contributions-api.jogruber.de/**',
-  'https://gitlab.com/**',
-  'https://codeberg.org/**',
-  'https://api.lanyard.rest/**',
-];
-
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket('**/api/discord/socket', () => {});
   await page.routeWebSocket('wss://api.lanyard.rest/**', (socket) => socket.close());
-  for (const pattern of EXTERNAL_PROVIDERS) await page.route(pattern, (route) => route.abort());
+  // The preview is local HTTP. Never wait on public providers, including the
+  // avatar and favicon fallbacks that run when the API is unavailable.
+  await page.route(
+    (url) => url.protocol === 'https:',
+    (route) => route.abort(),
+  );
   await page.route('**/api/**', (route) =>
     route.fulfill({ status: 503, json: { error: 'unavailable' } }),
   );
@@ -57,11 +53,14 @@ for (const width of [390, 1280]) {
         window.originalMain = document.querySelector('main');
       });
       release();
-      await page.waitForLoadState('networkidle');
+      // The prerender has no time. Its appearance signals that effects ran;
+      // unrelated image and provider requests need not be idle for hydration.
+      await expect(page.locator('.site-footer-clock')).toContainText('utc');
       await expect(page.getByRole('button', { name: 'toggle theme' })).toBeVisible();
       await page.getByRole('button', { name: 'toggle theme' }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
       await page.getByRole('button', { name: 'toggle theme' }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
       expect(
         await page.evaluate(() => window.originalMain === document.querySelector('main')),
       ).toBe(true);
@@ -78,7 +77,14 @@ test('navigation updates canonical, social metadata and structured data together
   page,
 }) => {
   await page.goto('/blog/welcome/');
+  const markdown = page.locator('link[type="text/markdown"]');
+  const embed = page.locator('link[type="application/json+oembed"]');
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'article');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /welcome\.png\?v=[a-f0-9]{8}$/,
+  );
+  await expect(markdown).toHaveAttribute('href', 'https://hgh.dev/blog/welcome.md');
   await page.getByRole('button', { name: 'all posts' }).click();
   await expect(page).toHaveURL(/\/blog\/$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -87,6 +93,8 @@ test('navigation updates canonical, social metadata and structured data together
   );
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website');
   await expect(page.locator('meta[property^="article:"]')).toHaveCount(0);
+  await expect(markdown).toHaveCount(0);
+  await expect(embed).toHaveAttribute('href', 'https://hgh.dev/oembed/blog.json');
   await page.locator('a.post-row-link[href$="/welcome/"]').click();
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
     'content',
@@ -96,6 +104,8 @@ test('navigation updates canonical, social metadata and structured data together
     'content',
     /How this blog works/,
   );
+  await expect(markdown).toHaveAttribute('href', 'https://hgh.dev/blog/welcome.md');
+  await expect(embed).toHaveAttribute('href', 'https://hgh.dev/oembed/blog-welcome.json');
   const graph = await page.locator('script[type="application/ld+json"]').textContent();
   expect(JSON.parse(graph)['@graph'].find((node) => node['@type'] === 'BlogPosting').url).toBe(
     'https://hgh.dev/blog/welcome/',
@@ -112,8 +122,7 @@ test('posts arrive rendered: no parser or highlighter is downloaded', async ({ p
   page.on('request', (request) => {
     if (request.resourceType() === 'script') scripts.push(request.url());
   });
-  // Listening from the start: the newest posts are prefetched once the page
-  // has loaded (pages/blog/warm.js), so the file may arrive before the click.
+  // Pointer intent can start the request before the click.
   const post = page.waitForResponse(/\/contents\/blogs\/posts\/docker-multistage\.json$/);
   await page.goto('/blog/welcome/');
   await expect(page.locator('code.hljs')).toBeVisible();
@@ -167,6 +176,13 @@ test('a not-found view is noindex and navigating on restores indexing', async ({
   await page.locator('nav a[href="/projects/"]').click();
   await expect(page).toHaveTitle(/^projects — /);
   expect(await robots()).toContain('index, follow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://hgh.dev/projects/',
+  );
+  const graph = page.locator('script[type="application/ld+json"]');
+  await expect(graph).toHaveCount(1);
+  expect(JSON.parse(await graph.textContent())['@graph'][1].mainEntity['@type']).toBe('ItemList');
 
   await page.evaluate(() => {
     history.pushState({}, '', '/blog/no-such-post/');
@@ -174,6 +190,8 @@ test('a not-found view is noindex and navigating on restores indexing', async ({
   });
   await expect(page).toHaveTitle(/^not found — /);
   expect(await robots()).toBe('noindex');
+  await expect(graph).toHaveCount(0);
+  await expect(page.locator('link[type="application/json+oembed"]')).toHaveCount(0);
 });
 
 test('opening a post from the prerendered list keeps the page mounted', async ({ page }) => {
@@ -195,8 +213,7 @@ test('inlined stylesheets are not downloaded again after hydration', async ({ pa
   page.on('request', (request) => {
     if (request.url().endsWith('.css')) stylesheets.push(new URL(request.url()).pathname);
   });
-  // Each page carries the entry stylesheet and its own route's inline. Once
-  // idle it warms the other routes, so those stylesheets are expected.
+  // Each page carries the entry stylesheet and its own route's styles inline.
   for (const [path, inlined] of [
     ['/', 'Home'],
     ['/blog/', 'Blog'],
@@ -218,28 +235,105 @@ test('inlined stylesheets are not downloaded again after hydration', async ({ pa
   expect(stylesheets.some((path) => /\/Blog-[^/]+\.css$/.test(path))).toBe(true);
 });
 
-test('mobile search palette opens and footer sh button stays hidden on phones', async ({
-  browser,
-}) => {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
+test.describe('touch navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('mobile search palette opens and footer sh button stays hidden on phones', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('.site-footer-shell')).toBeHidden();
+    await page.getByRole('button', { name: 'search and commands' }).click();
+    const dialog = page.getByRole('dialog', { name: 'command palette' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('combobox', { name: 'command' }).fill('projects');
+    await expect(dialog.getByRole('option', { name: /projects/ })).toBeVisible();
+    await dialog.getByRole('button', { name: 'close search' }).click();
+    await expect(dialog).toBeHidden();
   });
-  const page = await context.newPage();
-  await page.routeWebSocket('**/api/discord/socket', () => {});
-  await page.route('**/api/**', (route) =>
-    route.fulfill({ status: 503, json: { error: 'unavailable' } }),
-  );
+});
+
+test('a narrow phone keeps every navigation control on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  for (const control of await page.locator('.site-nav a, .site-nav button, .home-actions a').all())
+    await expect(control).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'toggle theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('reading home does not download other pages; link intent preloads just the target', async ({
+  page,
+}) => {
+  const requests = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await page.goto('/');
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('.site-footer-shell')).toBeHidden();
-  await page.getByRole('button', { name: 'search and commands' }).click();
-  const dialog = page.getByRole('dialog', { name: 'command palette' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'command' }).fill('projects');
-  await expect(dialog.getByRole('option', { name: /projects/ })).toBeVisible();
-  await dialog.getByRole('button', { name: 'close search' }).click();
-  await expect(dialog).toBeHidden();
-  await context.close();
+  await page.mouse.move(12, 240);
+  await page.mouse.wheel(0, 120);
+  await page.waitForLoadState('networkidle');
+  await page.locator('nav a[href="/blog/"]').hover();
+  await expect.poll(() => requests.includes('/contents/blogs/blog-data.json')).toBe(true);
+  await expect.poll(() => requests.some((path) => /\/Blog-.*\.js$/.test(path))).toBe(true);
+  expect(
+    requests.filter((path) =>
+      /\/(Links|Projects|Resume)-|\/posts\/|pattern\.svg|links\.json|projects\.json/.test(path),
+    ),
+  ).toEqual([]);
+});
+
+test('deployed script policy permits hydration, client navigation and Mermaid', async ({
+  page,
+}) => {
+  const headers = await (await page.request.get('/_headers')).text();
+  const policy = /Content-Security-Policy: (.+)/.exec(headers)[1];
+  expect(policy).not.toMatch(/script-src [^;]*'unsafe-inline'/);
+  await page.addInitScript(() => {
+    window.violations = [];
+    document.addEventListener('securitypolicyviolation', (event) =>
+      window.violations.push([
+        event.violatedDirective,
+        event.sample,
+        event.sourceFile,
+        event.lineNumber,
+        event.columnNumber,
+      ]),
+    );
+  });
+  await page.route('**/blog/', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'content-security-policy': policy },
+    });
+  });
+  await page.goto('/blog/');
+  await page.locator('a.post-row-link[href$="/gitops-with-argocd/"]').click();
+  await expect(page.locator('.mermaid svg')).toBeVisible();
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'article');
+  const diagram = page.locator('.mermaid svg');
+  const firstId = await diagram.getAttribute('id');
+  await page.getByRole('button', { name: 'toggle theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(diagram).not.toHaveAttribute('id', firstId);
+  await expect(diagram).toBeVisible();
+  expect(await page.evaluate(() => window.violations)).toEqual([]);
+});
+
+test('data saver suppresses speculation but not navigation', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+  });
+  const requests = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  await page.goto('/');
+  await expect(page.locator('.site-footer-clock')).toContainText('utc');
+  const link = page.locator('nav a[href="/blog/"]');
+  await link.focus();
+  await link.hover();
+  await page.waitForLoadState('networkidle');
+  expect(requests.some((path) => /\/Blog-|\/contents\/|\/api\/site/.test(path))).toBe(false);
+  await link.press('Enter');
+  await expect(page.locator('a.post-row-link').first()).toBeVisible();
 });

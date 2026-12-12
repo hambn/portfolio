@@ -4,24 +4,12 @@ import Shell from './components/Shell.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ErrorState from './components/ErrorState.jsx';
 import NotFound from './components/NotFound.jsx';
-import { pageComponent, pages, preloadPage, warmLightPages, warmPages } from './pages/index.js';
-
-import { currentRoute, routeOf } from './lib/router.js';
-import { PortfolioData } from './lib/data.js';
-import { cardKeys, ensureCards, warmSite } from './lib/siteFeed.js';
-import { routeMetadata, updateDocumentMetadata, updateNotFoundMetadata } from './lib/metadata.js';
-import { registerWebMcpTools } from './lib/webmcp.js';
+import { pageComponent, pageOf, prepareRoute } from './pages/index.js';
+import { canPrefetch, currentRoute, routeOf } from './lib/router.js';
 
 // How long a navigation waits for the next page's code before showing the
 // loading state in its place.
 const ROUTE_WAIT = 3000;
-
-// The page a route belongs to; null when its first segment names none, which
-// renders the not-found view (404.html boots the app at such a URL).
-const pageOf = (route) => {
-  const page = (route || 'home').split('/')[0] || 'home';
-  return pages[page] ? page : null;
-};
 
 export default function App({ initialRoute, initialPage }) {
   const [route, setRoute] = useState(() => initialRoute || currentRoute());
@@ -55,12 +43,7 @@ export default function App({ initialRoute, initialPage }) {
       }
       // The page being left stays on screen, where it was scrolled, until the
       // next one can render whole: its code, and a post's rendered HTML.
-      const target = pageOf(next);
-      const slug = target === 'blog' && next.split('/')[1];
-      const ready = Promise.all([
-        target && preloadPage(target, { recover: true }),
-        slug && PortfolioData.getPostHtml(slug),
-      ]).catch(() => {});
+      const ready = prepareRoute(next, { recover: true }).catch(() => {});
       const mine = ++turn;
       // Past the wait, switch anyway and let the Suspense fallback say so.
       Promise.race([ready, new Promise((done) => setTimeout(done, ROUTE_WAIT))]).then(() => {
@@ -88,49 +71,28 @@ export default function App({ initialRoute, initialPage }) {
 
   // Register WebMCP tools once the app mounts when the browser supports it.
   useEffect(() => {
-    registerWebMcpTools();
+    const context = navigator.modelContext || document.modelContext;
+    if (typeof context?.registerTool === 'function')
+      import('./lib/webmcp.js')
+        .then(({ registerWebMcpTools }) => registerWebMcpTools())
+        .catch(() => {});
   }, []);
 
-  // Once the visitor has interacted and the first page has finished loading,
-  // fetch what the other pages open with (lib/siteFeed.js gates it behind
-  // interaction, load and idle time, so the initial load never competes with
-  // it); keyboard and palette navigation then swap pages without a download.
+  // Preload only the destination the visitor points at, touches or focuses.
+  // Reading or scrolling a page should not import other routes or fetch posts.
   useEffect(() => {
-    warmSite({ content: PortfolioData, preload: warmPages, preloadLight: warmLightPages });
-  }, []);
-
-  // Start downloading a route's code and data as soon as a link to it is
-  // pointed at, touched or focused, so the click that follows finds it ready
-  // even before the idle warm-up above has run.
-  useEffect(() => {
-    const warmedData = new Set();
-    const warmRouteData = (target) => {
-      if (warmedData.has(target)) return;
-      warmedData.add(target);
-      if (target === 'projects') {
-        PortfolioData.getProjects().catch(() => {});
-        ensureCards(['projects']);
-      } else if (target === 'blog') {
-        PortfolioData.getBlogIndex().catch(() => {});
-      } else if (target === 'resume') {
-        PortfolioData.getResume().catch(() => {});
-      } else if (target === 'links') {
-        PortfolioData.getLinks()
-          .then((config) => ensureCards([...cardKeys(config, { live: false }), 'projects']))
-          .catch(() => {});
-      }
-    };
+    if (!canPrefetch()) return;
     const warm = (event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (!link || link.target === '_blank' || link.origin !== window.location.origin) return;
       const route = routeOf(link.pathname);
-      const target = route === null ? null : pageOf(route);
-      if (!target) return;
-      preloadPage(target)?.catch(() => {});
-      warmRouteData(target);
-      // A post is one small file of rendered HTML; have it ready as well.
-      const slug = target === 'blog' && route.split('/')[1];
-      if (slug) PortfolioData.getPostHtml(slug).catch(() => {});
+      if (
+        !route ||
+        route === currentRoute() ||
+        (event.relatedTarget instanceof Node && link.contains(event.relatedTarget))
+      )
+        return;
+      prepareRoute(route).catch(() => {});
     };
     const options = { passive: true };
     document.addEventListener('pointerover', warm, options);
@@ -145,22 +107,14 @@ export default function App({ initialRoute, initialPage }) {
 
   // Keep navigation metadata consistent with the static page at the same URL.
   useEffect(() => {
-    let alive = true;
-    Promise.all([
-      PortfolioData.getProfile(),
-      route === 'blog' || route.startsWith('blog/') ? PortfolioData.getBlogIndex() : [],
-    ])
-      .then(([profile, posts]) => {
-        if (!alive) return;
-        const metadata = routeMetadata(route, profile, posts);
-        if (metadata) updateDocumentMetadata(metadata, profile, posts);
-        else updateNotFoundMetadata(profile);
-      })
+    // The prerender already has exact metadata, including versioned image URLs.
+    const canonical = document.head.querySelector('link[rel="canonical"]');
+    if (firstRender.current && canonical && routeOf(new URL(canonical.href).pathname) === route)
+      return;
+    import('./lib/navigationMetadata.js')
+      .then(({ syncNavigationMetadata }) => syncNavigationMetadata(route, page))
       .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [route]);
+  }, [route, page]);
 
   // Move focus into the new page's content after client-side navigation so
   // keyboard and screen-reader users land on what changed (not on first render).

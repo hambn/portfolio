@@ -19,6 +19,11 @@ import { EXTERNAL } from '../../lib/external.js';
 // Mermaid bakes the theme's colours into what it draws, so a theme flip draws
 // them again, from the source each drawing keeps. Only the latest pass over an
 // article may change it, and a drawing's id is never used twice.
+// The only unsanitized HTML this page accepts is the repository's own
+// build output. Never authorize arbitrary script or script URL strings.
+const postPolicy = globalThis.trustedTypes?.createPolicy('portfolio-post', {
+  createHTML: (source) => source,
+});
 let drawings = 0;
 const latestPass = new WeakMap();
 
@@ -38,7 +43,19 @@ async function drawDiagrams(root) {
   latestPass.set(root, pass);
   let mermaid;
   try {
-    ({ default: mermaid } = await import('mermaid'));
+    const [library, { default: purify }] = await Promise.all([
+      import('mermaid'),
+      import('dompurify'),
+    ]);
+    if (latestPass.get(root) !== pass || !root.isConnected) return;
+    // Mermaid uses string HTML sinks internally. Only install a sanitizing
+    // fallback on diagram visits; other pages reject those sinks by default.
+    if (globalThis.trustedTypes && !globalThis.trustedTypes.defaultPolicy) {
+      globalThis.trustedTypes.createPolicy('default', {
+        createHTML: (source) => purify.sanitize(source, { RETURN_TRUSTED_TYPE: false }),
+      });
+    }
+    mermaid = library.default;
   } catch (error) {
     console.warn('mermaid', error);
     return;
@@ -88,7 +105,9 @@ async function drawDiagrams(root) {
       const diagram = document.createElement('div');
       diagram.className = 'mermaid';
       diagram.dataset.source = source;
-      diagram.innerHTML = svg;
+      // Mermaid's strict renderer has already sanitized the final SVG, including
+      // the foreignObject labels that a generic HTML policy would strip.
+      diagram.innerHTML = postPolicy?.createHTML(svg) ?? svg;
       // Mermaid scales a drawing down to the column, however narrow. Its
       // natural width goes to the stylesheet, which stops the shrinking while
       // the labels are still readable and scrolls the panel instead.
@@ -232,6 +251,8 @@ export default function PostView({ post, older, newer, onBack }) {
     };
   }, [html, post.slug]);
 
+  const headings = useMemo(() => collectHeadings(html), [html]);
+  const article = useMemo(() => postPolicy?.createHTML(html || '') ?? (html || ''), [html]);
   useEffect(() => {
     const root = ref.current;
     if (html == null || !root) return undefined;
@@ -245,7 +266,6 @@ export default function PostView({ post, older, newer, onBack }) {
       if (wanted) root.querySelector(`[id="${CSS.escape(wanted)}"]`)?.scrollIntoView();
     }
 
-    const headings = collectHeadings(html);
     setActiveId(headings[0]?.id || '');
 
     let spy;
@@ -279,13 +299,12 @@ export default function PostView({ post, older, newer, onBack }) {
       spy?.disconnect();
       themed?.disconnect();
     };
-  }, [html]);
+  }, [html, headings]);
 
-  const toc = useMemo(() => collectHeadings(html), [html]);
-  const showToc = toc.length >= 2;
+  const showToc = headings.length >= 2;
   const tocList = showToc && (
     <ol className="post-toc-list">
-      {toc.map((item) => (
+      {headings.map((item) => (
         <li key={item.id} className={item.level === 3 ? 'is-sub' : undefined}>
           <a
             href={`#${item.id}`}
@@ -339,7 +358,7 @@ export default function PostView({ post, older, newer, onBack }) {
         ref={ref}
         className="markdown-body"
         onClick={handleArticleClick}
-        dangerouslySetInnerHTML={{ __html: html || '' }}
+        dangerouslySetInnerHTML={{ __html: article }}
       />
 
       <div className="post-meta-foot">

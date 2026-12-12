@@ -7,18 +7,12 @@ const pixel = Buffer.from(
 // The cards and the projects page ask a provider themselves when the API has
 // nothing for them. No test may reach the real ones: each is refused here, and
 // the tests about that fallback route the hosts they need over this.
-const PROVIDERS = [
-  'https://api.github.com/**',
-  'https://pinned.berrysauce.dev/**',
-  'https://github-contributions-api.jogruber.de/**',
-  'https://gitlab.com/**',
-  'https://codeberg.org/**',
-  'https://api.lanyard.rest/**',
-  'wss://api.lanyard.rest/**',
-];
 test.beforeEach(async ({ page }) => {
-  for (const pattern of PROVIDERS.filter((url) => url.startsWith('https')))
-    await page.route(pattern, (route) => route.abort());
+  await page.route(
+    (url) => url.protocol === 'https:',
+    (route) => route.abort(),
+  );
+  await page.routeWebSocket('wss://api.lanyard.rest/**', (socket) => socket.close());
 });
 
 test('rendered provider content and presence use only the configured host', async ({ page }) => {

@@ -35,8 +35,43 @@ function setMeta(attribute, name, content) {
   element.content = content;
 }
 
+function setAlternate(type, href, title) {
+  let link = document.head.querySelector(`link[rel="alternate"][type="${type}"]`);
+  if (!href) {
+    link?.remove();
+    return;
+  }
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'alternate';
+    link.type = type;
+    document.head.appendChild(link);
+  }
+  link.href = href;
+  if (title) link.title = title;
+}
+
+// Read the build's author once, before a 404 can remove the old page graph.
+let author;
+// Trusted Types covers script.text even for non-executable JSON-LD. Restrict
+// this private policy to serialized JSON, never a global script pass-through.
+const jsonLdPolicy = globalThis.trustedTypes?.createPolicy('portfolio-jsonld', {
+  createScript: (_, graph) => JSON.stringify(graph).replace(/</g, '\\u003c'),
+});
+function readAuthor() {
+  const script = document.head.querySelector('script[type="application/ld+json"]');
+  if (!author && script) {
+    const data = JSON.parse(script.textContent);
+    author = data['@graph']?.find((node) => node['@type'] === 'Person') || data;
+  }
+  return script;
+}
+
 /** Client navigation to a URL with no page or post: keep it out of the index. */
 export function updateNotFoundMetadata(profile) {
+  readAuthor()?.remove();
+  setAlternate('text/markdown');
+  setAlternate('application/json+oembed');
   document.title = notFoundTitle(profile);
   setMeta('name', 'robots', 'noindex');
   document.head.querySelector('link[rel="canonical"]')?.remove();
@@ -46,20 +81,22 @@ export function updateNotFoundMetadata(profile) {
     .forEach((element) => element.remove());
 }
 
-export function routeMetadata(route, profile, posts = []) {
+export function routeMetadata(route, profile, posts = [], service) {
   const [page, ...segments] = route.split('/');
   const entry = routes.find((item) => item.page === page);
   if (!entry) return null;
   const slug = segments.join('/');
   if (page === 'links' && segments.length === 1 && slug) {
+    if (!service) return null;
+    if (service.redirect) return routeMetadata('links', profile);
     return {
       page,
-      path: `links/${slug}`,
-      title: `${slug} — ${profile.name}`,
-      desc: entry.description({ profile }),
+      path: `links/${service.slug}`,
+      title: `${service.label} — ${profile.name}`,
+      desc: service.tagline,
       type: 'website',
       post: null,
-      service: slug,
+      service: service.slug,
     };
   }
   const post = page === 'blog' && slug ? posts.find((item) => item.slug === slug) : null;
@@ -189,14 +226,16 @@ export function pageGraph(meta, person, siteRoot, posts = [], mainEntity) {
   };
 }
 
-export function updateDocumentMetadata(meta, profile, posts) {
+export function updateDocumentMetadata(meta, profile, posts, mainEntity, fallbackAuthor) {
   document.title = meta.title;
   // A 404 view earlier in the session may have set noindex.
   setMeta('name', 'robots', INDEX_ROBOTS);
   let canonical = document.head.querySelector('link[rel="canonical"]');
   const siteRoot = new URL(
     import.meta.env.BASE_URL,
-    canonical?.href || window.location.origin,
+    canonical?.href ||
+      document.head.querySelector('link[rel="ard"]')?.href ||
+      window.location.origin,
   ).href.replace(/\/+$/, '');
   const url = `${siteRoot}/${meta.path ? `${meta.path}/` : ''}`;
   const ogImage = `${siteRoot}/${ogImagePath(meta)}`;
@@ -206,6 +245,8 @@ export function updateDocumentMetadata(meta, profile, posts) {
     document.head.appendChild(canonical);
   }
   canonical.href = url;
+  setAlternate('application/json+oembed', `${siteRoot}/${oembedPath(meta)}`, meta.title);
+  setAlternate('text/markdown', meta.post ? `${siteRoot}/${meta.path}.md` : null);
   setMeta('name', 'description', meta.desc);
   setMeta('property', 'og:title', meta.title);
   setMeta('property', 'og:description', meta.desc);
@@ -231,26 +272,19 @@ export function updateDocumentMetadata(meta, profile, posts) {
     element.content = tag;
     document.head.appendChild(element);
   }
-  const structured = document.head.querySelector('script[type="application/ld+json"]');
-  if (structured) {
-    const previous = JSON.parse(structured.textContent);
-    const person = previous['@graph']?.find((node) => node['@type'] === 'Person') || previous;
-    structured.textContent = JSON.stringify(
-      pageGraph(
-        meta,
-        {
-          ...person,
-          '@id': `${siteRoot}/#person`,
-          name: profile.name,
-          url: `${siteRoot}/`,
-        },
-        siteRoot,
-        posts,
-        // What the static page listed stays listed: the list is built from
-        // content at prerender, and re-rendering the same URL must not drop it.
-        previous['@graph']?.find((node) => node.url === url && node.mainEntity?.['@type'])
-          ?.mainEntity,
-      ),
-    );
+  let structured = readAuthor();
+  if (!structured) {
+    structured = document.createElement('script');
+    structured.type = 'application/ld+json';
+    document.head.appendChild(structured);
   }
+  const person = {
+    '@type': 'Person',
+    ...(author || fallbackAuthor),
+    '@id': `${siteRoot}/#person`,
+    name: profile.name,
+    url: `${siteRoot}/`,
+  };
+  const graph = pageGraph(meta, person, siteRoot, posts, mainEntity);
+  structured.text = jsonLdPolicy?.createScript('', graph) ?? JSON.stringify(graph);
 }
