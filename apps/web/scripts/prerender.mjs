@@ -339,7 +339,8 @@ function page({
 }) {
   // Trailing slash matches how GitHub Pages serves directory index.html files.
   const url = abs(path);
-  const data = { profile: { ...profile, discordEnabled: Boolean(links.discord?.userId) } };
+  // The small public link directory avoids a config request before /site.
+  const data = { profile, links };
   // A 404 has no structured data of its own. Preserve the author for the
   // first real page reached via client navigation from that document.
   if (notFound) data.person = personLd;
@@ -351,7 +352,6 @@ function page({
     data.recentPosts = posts.slice(0, 3).map(({ slug, title, date }) => ({ slug, title, date }));
     data.blogTags = blogTags;
   }
-  if (path === 'links' || path === 'resume') data.links = links;
   if (path === 'projects') data.projects = projects;
   if (path === 'blog' || path?.startsWith('blog/')) data.blogIndex = postIndex;
   if (path?.startsWith('blog/')) {

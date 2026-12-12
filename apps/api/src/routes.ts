@@ -57,7 +57,11 @@ const patterns: [RegExp, Route][] = [
 const about: Record<string, { about: string; query?: Record<string, string> }> = {
   '/site': {
     about: 'Every card and the projects listing in one response.',
-    query: { include: 'comma-separated card keys to answer', exclude: 'card keys to leave out' },
+    query: {
+      include: 'comma-separated card keys to answer',
+      exclude: 'card keys to leave out',
+      spotify: 'library for a cacheable batch without live playback',
+    },
   },
   '/links': { about: 'Older name of /site.' },
   '/contact': { about: 'GET mints a form token; POST sends one message.' },

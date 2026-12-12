@@ -137,7 +137,7 @@ images, data requests, and the live presence socket go through the API.
 | --- | --- |
 | `/` | Uncached index: the service name, every exact route, and `index`: each route with what it answers and the query options it takes (`about` in `routes.ts`) |
 | `/health` | Uncached liveness |
-| `/site`, `/links` | Uncached aggregate of every card and the projects listing; `include=`/`exclude=` filter by key |
+| `/site`, `/links` | Cards and projects selected by `include=`/`exclude=`. Live playback is uncached. `spotify=library` omits playback; complete non-live batches cache for up to 60 seconds |
 | `/contact` | GET mints a single-use form token; POST sends one message |
 | `/spotify` | Uncached aggregate library and playback; `profile` carries only the public fields the card reads (no `country`/`product`) |
 | `/spotify?playback=1` | Uncached playback only; preserves rate-limit response and Retry-After |
@@ -156,15 +156,20 @@ images, data requests, and the live presence socket go through the API.
 | `/gitlab/contributions` | 1 hour; the account's activity calendar for the last 12 months, in the same shape as `/github/contributions`. GitLab does not serve it cross-origin, so the card can only draw it through this route |
 | `/media/<provider>/<asset>` | 24 hours, allowlisted raster image proxy |
 
-`/site` is the one request the site makes per visit (`apps/web/src/lib/siteFeed.js`):
-whichever page opens first asks for the link cards and the projects listing
-together. It fans out to the same handlers the single routes use, so each entry
-hits its own cache and a batch call warms it. The GitHub profile's shaping
-(stars, languages, recent pull requests) lives in `packages/shared/github.ts`,
-because the web app applies the same shaping when the card is configured to ask
-GitHub directly. A card that fails carries `{ maxAge: 0, error }` and never fails the envelope;
-a card that succeeds carries its route's `Cache-Control` max-age, which the client
-uses to decide whether an expanded card still needs its own request.
+The site requests `/site?include=…&spotify=library` after the initial load or
+on demand. The cache path includes the sorted, validated card selection because
+`withCache` drops the query. The shared response excludes live Spotify playback;
+`/spotify?playback=1` supplies it when Links is open. The full `/spotify` response
+and legacy `/site` requests that include playback remain uncached.
+
+A multi-card library batch returns the ready cards within a four-second provider
+budget. Late handlers can finish populating their caches in the background.
+Partial responses are never cached as complete. The browser immediately stores
+successful entries by their own TTL and retries only the transient failures
+(up to three attempts total). It may show a saved profile or contribution graph
+up to 24 hours old while refreshing, but never stale playback or presence.
+The GitHub profile's shaping lives in `packages/shared/github.ts` so the direct
+fallback and API use the same representation.
 
 Cloudflare Cron refreshes the Telegram, X and LinkedIn snapshots hourly. Node refreshes on startup and hourly
 without blocking HTTP startup; overlapping Node refresh jobs share one promise.

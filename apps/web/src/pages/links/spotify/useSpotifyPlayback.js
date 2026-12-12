@@ -10,7 +10,7 @@ export function useSpotifyPlayback(endpoint, seed) {
   const [progress, setProgress] = useState(0);
   const [loading, setLoading] = useState(Boolean(endpoint));
   const [error, setError] = useState(null);
-  // Seed from the one-shot /links batch: it carries the full library response,
+  // Seed from the one-shot /site batch: it carries the library without playback,
   // so the first poll can be the small playback-only request.
   const seedRef = useRef(seed);
   seedRef.current = seed;
@@ -19,7 +19,7 @@ export function useSpotifyPlayback(endpoint, seed) {
 
   useEffect(() => {
     if (!endpoint) return;
-    if (seedRef.current?.status === 'pending') {
+    if (seedRef.current?.status === 'pending' || seedRef.current?.offline) {
       setLoading(true);
       return undefined;
     }
@@ -81,7 +81,10 @@ export function useSpotifyPlayback(endpoint, seed) {
           library = result;
           libraryAt = now;
           refreshLibrary = false;
-        } else if (contextChanged || trackChanged) {
+        } else if (
+          (sample && (contextChanged || trackChanged)) ||
+          (!sample && incoming.context?.type === 'playlist')
+        ) {
           refreshLibrary = true;
         }
         // Library requests may have captured playback seconds earlier. Keep the
@@ -163,12 +166,12 @@ export function useSpotifyPlayback(endpoint, seed) {
       primed?.status === 'ready' &&
       Date.now() - primed.receivedAt < LIBRARY_MS &&
       primed.data &&
-      Object.hasOwn(primed.data, 'status')
+      (primed.data.libraryOnly || Object.hasOwn(primed.data, 'status'))
         ? primed.data
         : null;
     if (seeded) {
       library = seeded;
-      libraryAt = performance.now();
+      libraryAt = performance.now() - (Date.now() - primed.receivedAt);
       setData(seeded);
       setLoading(false);
       setError(null);

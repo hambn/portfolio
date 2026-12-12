@@ -206,3 +206,79 @@ test('batch cannot be steered at an unconfigured account', async () => {
   const { body } = await batch('/links?include=github&username=someone-else');
   assert.equal((body.cards.github.data as { login: string }).login, 'someone');
 });
+
+test('batch cache separates selections and shares equivalent include/exclude requests', async () => {
+  let now = 1000;
+  const services = batchServices(() => now);
+  const single = await batch('/api/site?include=discord', services);
+  assert.deepEqual(Object.keys(single.body.cards), ['discord']);
+  now += 1000;
+  const combined = await batch('/api/site?include=github,discord', services);
+  assert.ok(combined.body.cards.github.data);
+  assert.ok(combined.body.cards.discord.data);
+  assert.equal(combined.body.generatedAt, now);
+  now += 1000;
+  const equivalent = await batch(
+    '/api/site?include=discord,github,steam,github&exclude=steam',
+    services,
+  );
+  assert.deepEqual(equivalent.body, combined.body);
+  const filtered = await batch('/api/site?include=github,discord&exclude=github', services);
+  assert.deepEqual(filtered.body, single.body);
+});
+
+test('library-only batches warm Spotify without caching or requesting live playback', async () => {
+  const calls: string[] = [];
+  const services = batchServices();
+  await services.state.put('access_token', 'test');
+  services.fetch = async (input) => {
+    calls.push(String(input));
+    return Response.json(
+      String(input).endsWith('/me')
+        ? { id: 'tester', display_name: 'Test', country: 'private' }
+        : { items: [] },
+    );
+  };
+  const path = '/api/site?include=spotify&spotify=library';
+  const { response, body } = await batch(path, services);
+  assert.match(response.headers.get('Cache-Control') || '', /max-age=60/);
+  const data = body.cards.spotify.data as {
+    libraryOnly: boolean;
+    profile: Record<string, unknown>;
+  };
+  assert.equal(data.libraryOnly, true);
+  assert.equal(data.profile.display_name, 'Test');
+  assert.ok(!('country' in data.profile) && !('status' in data));
+  assert.ok(!calls.some((url) => url.includes('currently-playing')));
+  const before = calls.length;
+  await batch(path, services);
+  assert.equal(calls.length, before);
+  const live = await batch('/api/site?include=spotify', services);
+  assert.equal(live.response.headers.get('Cache-Control'), 'no-store');
+  assert.ok(calls.some((url) => url.includes('currently-playing')));
+});
+
+test('a stalled provider cannot hold up the first batch or cache a partial result', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const services = batchServices();
+  const upstream = services.fetch;
+  let finish!: (response: Response) => void;
+  const slow = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  services.fetch = (url, init) =>
+    String(url).includes('api.lanyard.rest') ? slow : upstream(url, init);
+  const path = '/api/site?include=discord,gitlab&spotify=library';
+  const pending = batch(path, services);
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(4000);
+  const first = await pending;
+  assert.equal(first.response.headers.get('Cache-Control'), 'no-store');
+  assert.ok(first.body.cards.gitlab.data);
+  assert.equal(first.body.cards.discord.error, 'provider_timeout');
+  finish(await upstream('https://api.lanyard.rest/v1/users/123456789'));
+  await new Promise((resolve) => setImmediate(resolve));
+  const recovered = await batch(path, services);
+  assert.ok(recovered.body.cards.discord.data);
+  assert.match(recovered.response.headers.get('Cache-Control') || '', /max-age=60/);
+});
