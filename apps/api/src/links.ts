@@ -14,8 +14,8 @@ import { handle as github } from './providers/github.js';
 import { handle as projects } from './providers/projects.js';
 
 // One request that answers everything the site shows from the API: every card
-// on the links page and the projects page's listing. The site asks for it once,
-// on whichever page is opened first (`/site`; `/links` is the same handler,
+// on the links page and the projects page's listing. Each page selects the
+// entries it needs (`/site`; `/links` is the same handler,
 // kept for pages cached before the rename). Each entry delegates
 // to the provider handler that already serves its single-card route, so
 // per-card caches, TTLs, cooldowns and snapshot rules are exactly the ones

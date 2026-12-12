@@ -4,8 +4,8 @@
   "title": "devops engineer",
   "bio": "DevOps engineer building and operating systems end to end — infrastructure, virtualization, networking, containers, CI/CD, monitoring, and the tooling around them.",
   "intro": [
-    "I like building and operating systems end to end, from infrastructure, virtualization, and networking to containers, automation, CI/CD, monitoring, and internal tooling.",
-    "My work focuses on infrastructure, platform, reliability, cloud, networking, and automation, with a preference for open source, self-hosting, and practical AI tooling."
+    "I build and run infrastructure, from virtual machines and networks to the CI/CD pipelines that ship code.",
+    "I like self-hosting, open source, and writing tools that make deployments easier to repeat and problems easier to trace."
   ],
   "avatar": "https://avatars.githubusercontent.com/hambn"
 }

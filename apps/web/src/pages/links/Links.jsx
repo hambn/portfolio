@@ -11,6 +11,7 @@ import { writeCollapsed } from '../../lib/cardState.js';
 import { findLinkService } from '../../lib/linksDirectory.js';
 import { useSiteCard } from '../../lib/siteFeed.js';
 import { useContent } from '../../hooks/useContent.js';
+import NotFound from '../../components/NotFound.jsx';
 import ErrorState from '../../components/ErrorState.jsx';
 import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -25,9 +26,6 @@ import { GitLabCard } from './gitlab/GitLabCard.jsx';
 import { LinkedInCard } from './linkedin/LinkedInCard.jsx';
 import { SpotifyCard, SpotifySimpleCard } from './spotify/SpotifyCard.jsx';
 import { SteamCard } from './steam/SteamCard.jsx';
-
-// Fetches the cards' images ahead of a visit; called by warmPages().
-export { warm } from './warm.js';
 
 // How long a deep-linked card is held in place while the page fills in.
 const DEEP_LINK_HOLD_MS = 6000;
@@ -204,6 +202,8 @@ export default function Links({ route }) {
         <p className="links-sub">loading...</p>
       </main>
     );
+
+  if (serviceSlug && !focusedService) return <NotFound route={route} />;
 
   return (
     <main className="links-page">

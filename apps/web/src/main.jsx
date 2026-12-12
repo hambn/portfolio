@@ -6,7 +6,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import './styles/index.css';
 
 import App from './App.jsx';
-import { pages, preloadPage } from './pages/index.js';
+import { pageOf, preloadPage } from './pages/index.js';
 import { currentRoute } from './lib/router.js';
 import { installMediaFallback, upstreamSource } from './lib/api.js';
 
@@ -64,11 +64,11 @@ if (typeof requestIdleCallback === 'function') requestIdleCallback(drawFavicon, 
 else window.addEventListener('load', drawFavicon, { once: true });
 
 const initialRoute = currentRoute();
-const initial = (initialRoute || 'home').split('/')[0] || 'home';
+const initial = pageOf(initialRoute);
 const root = document.getElementById('root');
 
 // Keep the complete static page visible while its interactive code downloads.
-preloadPage(pages[initial] ? initial : 'home', { recover: true })
+Promise.resolve(initial ? preloadPage(initial, { recover: true }) : {})
   .then(({ default: initialPage }) => {
     const app = <App initialRoute={initialRoute} initialPage={initialPage} />;
     if (root.hasChildNodes()) hydrateRoot(root, app);

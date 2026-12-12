@@ -9,17 +9,12 @@
 // their intervals, and a card expanded after its seed went stale re-fetches
 // its own endpoint.
 import { useMemo } from 'react';
-import { cardKeys, ensureCards, useSiteCard } from '../../lib/siteFeed.js';
+import { ensureLinkCards, useSiteCard } from '../../lib/siteFeed.js';
 
 export function LinksFeed({ config, children }) {
-  // The projects listing rides along, so a visitor who opens this page first
-  // still makes one cached request for all non-live cards and projects.
-  // Spotify playback is live (`no-store`) and slow, so SpotifyCard fetches
-  // `/api/spotify` in parallel without blocking the cached `/api/site` batch.
-  const include = [...cardKeys(config, { live: false }), 'projects'].join(',');
   // During render, not in an effect: the cards' own effects run before this
   // component's would, and they must find their entry already on its way.
-  useMemo(() => ensureCards(include.split(',')), [include]);
+  useMemo(() => ensureLinkCards(config), [config]);
   return children;
 }
 

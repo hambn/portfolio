@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { avatarImage } from '../../lib/api.js';
-import { followRoute, routeHref } from '../../lib/router.js';
-import { useSiteCard } from '../../lib/siteFeed.js';
+import { canPrefetch, followRoute, routeHref } from '../../lib/router.js';
+import { ensureCards, useSiteCard } from '../../lib/siteFeed.js';
 import Icon from '../../components/Icon.jsx';
 
 const AVATAR_SIZE = 72;
@@ -14,8 +14,7 @@ const ROUTES = [
   { route: 'links', label: 'social & contact', arrow: true, className: 'btn btn-ghost btn-md' },
 ];
 
-/** The avatar's `<img>` src/srcSet; home/warm.js fetches the same files ahead. */
-export function introAvatar(profile) {
+function introAvatar(profile) {
   const source =
     profile?.avatarSource ||
     (profile?.handle && `https://avatars.githubusercontent.com/${profile.handle}`);
@@ -26,14 +25,25 @@ export function introAvatar(profile) {
 export default function Intro({ profile }) {
   // falls back to the one-line bio used for meta/cards
   const paragraphs = profile?.intro?.length ? profile.intro : [profile?.bio].filter(Boolean);
-  // Piggybacks on the visit's single /site batch (zero extra requests).
-  // Stays unrendered until real presence arrives so SSR matches hydration.
+  // Fetch only the presence dot after engagement, not the entire Links feed.
+  useEffect(() => {
+    if (!canPrefetch() || profile?.discordEnabled === false) return;
+    const controller = new AbortController();
+    const showPresence = (event) => {
+      if (event.target instanceof Element && event.target.closest('a[href]')) return;
+      controller.abort();
+      ensureCards(['discord']);
+    };
+    for (const type of ['scroll', 'keydown', 'pointerdown'])
+      window.addEventListener(type, showPresence, { signal: controller.signal, passive: true });
+    return () => controller.abort();
+  }, [profile?.discordEnabled]);
   const discord = useSiteCard('discord');
-  const status = discord.status === 'ready' ? discord.data?.status : null;
-  const activity =
-    discord.status === 'ready'
-      ? discord.data?.activities?.find((a) => a.type === 0 || a.type === 2)?.name
-      : null;
+  const data = discord.status === 'ready' ? discord.data : null;
+  const status = data?.status || data?.discord_status;
+  const activity = Array.isArray(data?.activities)
+    ? data.activities.find((a) => a?.type === 0 || a?.type === 2)?.name
+    : null;
   const livePresence = ACTIVE_PRESENCE.has(status) ? status : null;
   const presenceTitle = livePresence
     ? `${STATUS_LABEL[livePresence]}${activity ? ` — ${activity}` : ' on discord'}`
@@ -56,8 +66,8 @@ export default function Intro({ profile }) {
           />
           {livePresence && (
             <a
-              href={`${routeHref('links')}#card-dc`}
-              onClick={followRoute('links')}
+              href={routeHref('links?card=discord')}
+              onClick={followRoute('links?card=discord')}
               className={`home-presence is-${livePresence}`}
               title={presenceTitle}
               aria-label={presenceTitle}

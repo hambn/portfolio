@@ -59,7 +59,12 @@ export async function handleRequest(request: Request, services: Services): Promi
           new Request(url, { method: request.method, headers: request.headers, body }),
           services,
         );
-        if (response.headers.get('Content-Type')?.includes('application/json')) {
+        // HEAD still warms the GET cache, but never needs to parse, walk and
+        // reserialize the response just to discard its body.
+        if (
+          request.method !== 'HEAD' &&
+          response.headers.get('Content-Type')?.includes('application/json')
+        ) {
           const text = await response.text();
           if (mayCarryMedia(text)) {
             const parsed: unknown = JSON.parse(text);
@@ -87,7 +92,11 @@ export async function handleRequest(request: Request, services: Services): Promi
   }
   if (request.method === 'HEAD') {
     await response.body?.pipeTo(new WritableStream());
-    return new Response(null, { status: response.status, headers: response.headers });
+    const head = new Response(null, { status: response.status, headers: response.headers });
+    // A rewritten GET may be a different length from the cached JSON.
+    if (head.headers.get('Content-Type')?.includes('application/json'))
+      head.headers.delete('Content-Length');
+    return head;
   }
   return response;
 }

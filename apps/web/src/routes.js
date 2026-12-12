@@ -8,7 +8,7 @@ export const routes = [
   {
     page: 'home',
     path: '',
-    title: (ctx) => ctx.profile.name,
+    title: ({ profile }) => [profile.name, profile.title].filter(Boolean).join(' — '),
     description: (ctx) => ctx.profile.bio,
   },
   {
@@ -22,7 +22,8 @@ export const routes = [
     page: 'blog',
     path: 'blog',
     title: (ctx) => `blog — ${ctx.profile.name}`,
-    description: () => 'notes on infra, tooling, and things i figure out.',
+    description: ({ profile }) =>
+      `Notes by ${profile.name} on DevOps, self-hosting, infrastructure and the tools behind them.`,
   },
   {
     page: 'links',

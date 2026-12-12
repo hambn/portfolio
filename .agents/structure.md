@@ -103,13 +103,10 @@ src/
 │  │                    shared by the prerenderer and client navigation
 │  ├─ router.js         navigate() / currentRoute() / routeHref() / followRoute()
 │  │                    history helpers
-│  ├─ siteFeed.js       the one API request per visit: /site answers every
-│  │                    link card and the projects listing; ensureCards(),
-│  │                    useSiteCard(), warmSite() (also preloads the other
-│  │                    pages' content and code once the page has loaded).
-│  │                    Answers are kept in localStorage for their max-age,
-│  │                    so a reload inside it asks for nothing
-│  ├─ prefetch.js       prefetchImage(): an image fetched the way its <img> will
+│  ├─ navigationMetadata.js  loaded on navigation to sync the document head
+│  ├─ siteFeed.js       /site batches for requested cards and projects. Entries
+│  │                    are kept in localStorage for their own max-age and
+│  │                    shared between preloads and components
 │  ├─ storage.js        safe localStorage get/set (never throws)
 │  ├─ cardState.js      shared collapsed-card store (useSyncExternalStore)
 │  ├─ external.js       EXTERNAL — the target/rel props every off-site link spreads
@@ -126,9 +123,8 @@ src/
 │  ├─ ErrorState.jsx    shared load-failure message + retry button
 │  └─ card/             link-card chrome: HeaderButtons, cards.css, ContribGraph
 ├─ pages/               one folder per route (default exports)
-│  ├─ index.js          lazy page map (React.lazy) + preloadPage(), and
-│  │                    warmPages(): every route's code, its fonts, then each
-│  │                    page module's optional `warm` export
+│  ├─ index.js          lazy page map (React.lazy), preloadPage(), and
+│  │                    prepareRoute(): route code and content in parallel
 │  ├─ home/             Home.jsx + Intro, Timeline/GitLog/GitRow (git-graph
 │  │                    timeline; git-graph.js lays it out, BranchCard.jsx is
 │  │                    the branch hover card), RecentPosts (newest three
@@ -150,8 +146,6 @@ src/
 │     ├─ useIsland.js   docks the jump bar into the nav (shape: islandShape.js)
 │     ├─ LinksFeed.jsx  asks lib/siteFeed.js for the cards not already fresh;
 │     │                 seeds every card (useCardFeed) so it needs no request
-│     ├─ warm.js        prefetches the card images the API's answer names
-│     │                 (same URLs the cards build), so /links opens complete
 │     ├─ link-cards.css  shared card header geometry for every provider card
 │     ├─ link-fonts.css  brand faces the cards share (DM Sans, Roboto)
 │     └─ <provider>/    Email, Discord, Telegram, X, GitHub, GitLab,
@@ -178,14 +172,11 @@ with `apps/`, `packages/` or `content/`.
   Do NOT switch to the automatic runtime.
 - **Pages are default exports** wired together in `src/pages/index.js` as lazy
   chunks (`React.lazy`); `main.jsx` preloads the entry route before hydration.
-  Once the first page has loaded, `warmPages()` (via `warmSite`) fetches every
-  other route's code and styles, every font face they declare, and whatever a
-  page module's optional `warm` export asks for, so switching pages waits on
-  nothing but live data. Each page's `warm.js` lists its extras: home its
-  avatar, blog the newest ten posts' HTML, links the card images and the
-  Telegram pattern. An image URL must be built exactly as the page renders it
-  (share the helper, like `introAvatar`), and `lib/prefetch.js` fetches it the
-  way an `<img>` does. Keep these small: live data and Mermaid stay on demand.
+  `prepareRoute()` fetches a destination's code, styles and content together
+  on hover, focus, touch or navigation. It does not wait for live data. The
+  keyboard prefix and command palette call `warmLightPages()` for smaller
+  chunks. Skip speculative loads on slow or data-saving connections. A reader
+  scrolling a page should not download other pages, posts or provider images.
   `preloadPage(page, { recover: true })` is for a page about to be shown (entry
   route, back/forward): only there may a missing chunk reload the tab. Warming
   and hover preloads leave `recover` off, so a failed guess costs nothing.
@@ -268,12 +259,11 @@ with `apps/`, `packages/` or `content/`.
   (`--word-prose`: the home intro and `.markdown-body`) tighten it. Code,
   `kbd` and anything aligned on the character grid keep the full space, and
   `.link-card` resets it for the brand faces.
-- **Content-Security-Policy is a `<meta>` written by the prerender.** GitHub
-  Pages sends no headers, so `withCsp()` in `scripts/prerender.mjs` adds the
-  policy to every page and allows each inline `<script>` by the hash of its
-  text. A new inline script is picked up on its own; an inline event handler
-  attribute (`onclick=`, `onload=`) or `eval` will be blocked. `nginx.conf`
-  adds the parts a `<meta>` cannot carry (framing, `Permissions-Policy`).
+- **Content-Security-Policy is an HTTP header.** `scripts/prerender.mjs`
+  hashes the build-controlled inline scripts in the head, then writes the
+  policy to `dist/_headers`. The web Dockerfile extracts the same header for
+  nginx. Inline event handlers and `eval` are blocked. Exercise client navigation
+  and diagrams with that policy in `tests/browser/site.spec.js`.
 - **Tokens are inlined into every page.** `styles/tokens/` holds only custom
   properties some stylesheet reads; add one when a rule needs it.
 - **SEO via prerender.** `scripts/prerender.mjs` emits a real HTML file per
