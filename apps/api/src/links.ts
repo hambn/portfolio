@@ -2,8 +2,8 @@ import type { Services } from './contracts.js';
 import type { Handler } from './routes.js';
 import { withCache } from './lib/cache.js';
 import { json } from './lib/http.js';
-import { DISCORD_TTL, PROFILE_TTL, PROJECTS_RESPONSE_TTL, STEAM_TTL } from './lib/ttl.js';
-import { handle as spotify } from './providers/spotify.js';
+import { DISCORD_TTL, MINUTE, PROFILE_TTL, PROJECTS_RESPONSE_TTL, STEAM_TTL } from './lib/ttl.js';
+import { handle as spotify, library as spotifyLibrary } from './providers/spotify.js';
 import { handle as steam } from './providers/steam.js';
 import { handle as discord } from './providers/discord.js';
 import { handle as linkedin } from './providers/linkedin.js';
@@ -47,6 +47,7 @@ interface Card {
   maxAge: number;
   data?: unknown;
   error?: string;
+  retryable?: boolean;
 }
 
 function errorCode(body: unknown, status: number): string {
@@ -58,8 +59,12 @@ async function loadCard(
   key: string,
   request: Request,
   services: Services,
-): Promise<[string, Card]> {
-  const { path, handler, seedTtl } = cards[key];
+  libraryOnly: boolean,
+): Promise<Card> {
+  const { path, handler, seedTtl } =
+    key === 'spotify' && libraryOnly
+      ? { path: '/spotify', handler: spotifyLibrary, seedTtl: MINUTE }
+      : cards[key];
   try {
     // The sub-path carries no username: every provider defaults to the account
     // it is configured for, so a batch cannot be steered at another account.
@@ -72,16 +77,21 @@ async function loadCard(
     } catch {
       /* A non-JSON card body is reported as an error below. */
     }
-    if (response.status !== 200)
-      return [key, { maxAge: 0, error: errorCode(parsed, response.status) }];
+    if (response.status !== 200 || parsed == null) {
+      const error = response.ok ? 'invalid_response' : errorCode(parsed, response.status);
+      const retryable =
+        (response.status >= 500 || response.status === 408 || response.ok) &&
+        !error.endsWith('_not_configured');
+      return { maxAge: 0, error, retryable };
+    }
     const maxAge = Number(
       /max-age=(\d+)/.exec(response.headers.get('Cache-Control') || '')?.[1] || 0,
     );
-    return [key, { maxAge: maxAge ? Math.min(maxAge, seedTtl) : seedTtl, data: parsed }];
+    return { maxAge: maxAge ? Math.min(maxAge, seedTtl) : seedTtl, data: parsed };
   } catch (error) {
     // One unhealthy provider degrades its own card, never the whole page.
     console.warn('Batch card failed', key, error instanceof Error ? error.message : 'unknown');
-    return [key, { maxAge: 0, error: 'upstream_unavailable' }];
+    return { maxAge: 0, error: 'upstream_unavailable' };
   }
 }
 
@@ -99,20 +109,46 @@ function selection(url: URL): string[] {
   return keys.filter((key) => !exclude.has(key));
 }
 
+// A slow provider must not hold every healthy card until the client times out.
+// Let unfinished handlers fill their own caches for the targeted retry.
+async function collect(keys: string[], request: Request, services: Services, libraryOnly: boolean) {
+  const results = new Map<string, Card>();
+  const all = Promise.all(
+    keys.map(async (key) => {
+      const card = await loadCard(key, request, services, libraryOnly);
+      results.set(key, card);
+    }),
+  );
+  if (libraryOnly && keys.length > 1) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, 4000);
+    });
+    try {
+      await Promise.race([all, deadline]);
+      if (results.size < keys.length) services.background(all);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  } else await all;
+  return keys.map((key): [string, Card] => [
+    key,
+    results.get(key) ?? { maxAge: 0, error: 'provider_timeout' },
+  ]);
+}
+
 export async function handle(request: Request, services: Services): Promise<Response> {
-  const keys = selection(new URL(request.url));
-  // Batches that include live Spotify playback stay uncached. Non-live subsets
-  // (e.g. `?include=projects` or background warm-ups) can be edge-cached for
-  // the shortest card TTL so repeat visitors hit Cloudflare's cache in ~15ms.
-  const canCache = keys.length > 0 && !keys.includes('spotify');
+  const url = new URL(request.url);
+  const keys = selection(url);
+  const libraryOnly = url.searchParams.get('spotify') === 'library';
+  const canCache = keys.length > 0 && (libraryOnly || !keys.includes('spotify'));
   const build = async () => {
-    const results = await Promise.all(keys.map((key) => loadCard(key, request, services)));
-    const readyTtls = results
-      .map(([, card]) => (!card.error && card.maxAge > 0 ? card.maxAge : 0))
-      .filter((ttl) => ttl > 0);
-    const allHealthy = results.every(([, card]) => !card.error);
-    const ttl = canCache && allHealthy && readyTtls.length ? Math.min(60, ...readyTtls) : 0;
+    const results = await collect(keys, request, services, libraryOnly);
+    const ttl = canCache ? Math.min(MINUTE, ...results.map(([, card]) => card.maxAge)) : 0;
     return json({ generatedAt: services.now(), cards: Object.fromEntries(results) }, 200, ttl);
   };
-  return canCache ? withCache(services, request, build) : build();
+  // withCache deliberately drops query parameters. Key by the normalized
+  // selection, not the raw URL: a Discord-only response is not a full feed.
+  const cachePath = `/site/batch/${[...keys].sort().join(',')}`;
+  return canCache ? withCache(services, request, build, cachePath) : build();
 }

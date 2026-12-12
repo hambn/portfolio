@@ -175,8 +175,10 @@ with `apps/`, `packages/` or `content/`.
   `prepareRoute()` fetches a destination's code, styles and content together
   on hover, focus, touch or navigation. It does not wait for live data. The
   keyboard prefix and command palette call `warmLightPages()` for smaller
-  chunks. Skip speculative loads on slow or data-saving connections. A reader
-  scrolling a page should not download other pages, posts or provider images.
+  chunks. The only automatic warm-up is a shared JSON feed after load
+  (`warmSiteFeed` in `lib/siteFeed.js`), skipped on Save-Data and 2G.
+  The public Links directory is inlined to avoid a preliminary config request.
+  Scrolling a page should not download other pages, posts or provider images.
   `preloadPage(page, { recover: true })` is for a page about to be shown (entry
   route, back/forward): only there may a missing chunk reload the tab. Warming
   and hover preloads leave `recover` off, so a failed guess costs nothing.

@@ -498,3 +498,219 @@ test('with the API down, cards and projects ask the providers themselves', async
   await expect(page.getByRole('heading', { name: 'github', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// The first request is allowed to stay in flight through a mobile navigation.
+// All other keys are marked permanent failures to exercise the no-fan-out path.
+const testFeed = (keys, cards) => ({
+  cards: Object.fromEntries(
+    keys.map((key) => [key, cards[key] ?? { error: 'not_configured', retryable: false }]),
+  ),
+});
+const feedKeys = (route) => new URL(route.request().url()).searchParams.get('include').split(',');
+
+test.describe('mobile site feed', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.beforeEach(async ({ page }) => {
+    await page.routeWebSocket('**/api/discord/socket', () => {});
+    await page.route('**/api/**', (route) =>
+      route.fulfill({ status: 503, json: { error: 'offline' } }),
+    );
+  });
+
+  test('home warms one feed without interaction; Links joins it and reload uses fresh cards', async ({
+    page,
+  }) => {
+    const batches = [];
+    const requests = [];
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    page.on('request', (request) => requests.push(new URL(request.url())));
+    await page.route('**/api/site**', async (route) => {
+      const keys = feedKeys(route);
+      batches.push(keys);
+      await gate;
+      const cards = Object.fromEntries(keys.map((key) => [key, { maxAge: 60, data: {} }]));
+      cards.telegram.data = { username: 'ham_bn', name: 'Warm Telegram' };
+      cards.linkedin.data = { username: 'hambn', name: 'Warm LinkedIn' };
+      cards.spotify.data = {
+        libraryOnly: true,
+        profile: { display_name: 'Warm Spotify' },
+        playlists: [],
+      };
+      cards.github.data = { login: 'hambn' };
+      cards.gitlab.data = [{ username: 'ham_bn' }];
+      cards.discord.data = { username: 'tester', status: 'online' };
+      for (const key of ['githubContributions', 'gitlabContributions'])
+        cards[key].data = { contributions: [] };
+      await route.fulfill({ json: { cards } });
+    });
+    await page.goto('/');
+    await expect.poll(() => batches.length).toBe(1);
+    await expect(page.locator('.home-name')).toBeVisible();
+    expect(batches[0]).toEqual(
+      expect.arrayContaining([
+        'discord',
+        'telegram',
+        'github',
+        'gitlab',
+        'spotify',
+        'projects',
+        'linkedin',
+        'steam',
+        'x',
+      ]),
+    );
+    expect(requests.find((url) => url.pathname === '/api/site').searchParams.get('spotify')).toBe(
+      'library',
+    );
+    expect(
+      requests.some((url) =>
+        /links\.json|\/Links-|\/api\/(spotify|contact|telegram)/.test(url.pathname),
+      ),
+    ).toBe(false);
+    await page.locator('nav a[href="/links/"]').tap();
+    await expect(page.locator('.links-head')).toBeVisible();
+    expect(batches).toHaveLength(1);
+    release();
+    await expect(page.getByText('Warm Telegram', { exact: true })).toBeVisible();
+    await expect(page.getByText('Warm LinkedIn', { exact: true })).toBeVisible();
+    await expect(page.getByText('Warm Spotify', { exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        requests.some(
+          (url) => url.pathname === '/api/spotify' && url.searchParams.get('playback') === '1',
+        ),
+      )
+      .toBe(true);
+    await page.reload();
+    await expect(page.getByText('Warm Telegram', { exact: true })).toBeVisible();
+    expect(batches).toHaveLength(1);
+    expect(
+      requests.filter((url) =>
+        /^\/api\/(telegram|linkedin|steam|x|github|gitlab|discord)$/.test(url.pathname),
+      ),
+    ).toEqual([]);
+    expect(requests.filter((url) => url.pathname === '/api/spotify' && !url.search)).toEqual([]);
+  });
+
+  test('a dropped connection retries; healthy cards render before only the failed slice retries', async ({
+    page,
+  }) => {
+    const batches = [];
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/site**', async (route) => {
+      const keys = feedKeys(route);
+      batches.push(keys);
+      if (batches.length === 1) return route.abort('connectionclosed');
+      if (batches.length === 2)
+        return route.fulfill({
+          json: testFeed(keys, {
+            telegram: { maxAge: 3600, data: { username: 'ham_bn', name: 'Available immediately' } },
+            linkedin: { maxAge: 0, error: 'provider_timeout' },
+          }),
+        });
+      await gate;
+      return route.fulfill({
+        json: testFeed(keys, {
+          linkedin: { maxAge: 3600, data: { username: 'hambn', name: 'Recovered LinkedIn' } },
+        }),
+      });
+    });
+    await page.goto('/');
+    await expect.poll(() => batches.length).toBe(1);
+    await page.locator('nav a[href="/links/"]').tap();
+    await expect(page.getByText('Available immediately', { exact: true })).toBeVisible();
+    await expect.poll(() => batches.length).toBe(3);
+    expect(batches[1]).toEqual(batches[0]);
+    expect(batches[2]).toEqual(['linkedin']);
+    release();
+    await expect(page.getByText('Recovered LinkedIn', { exact: true })).toBeVisible();
+    expect(batches).toHaveLength(3);
+  });
+
+  test('an expired profile stays visible while refreshing, but expired presence does not', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const saved = { status: 'ready', receivedAt: Date.now() - 7200000, maxAgeMs: 3600000 };
+      localStorage.setItem(
+        'site_feed_v1',
+        JSON.stringify({
+          telegram: { ...saved, data: { username: 'ham_bn', name: 'Saved Telegram' } },
+          discord: { ...saved, data: { username: 'expired', status: 'online' } },
+        }),
+      );
+    });
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/site**', async (route) => {
+      await gate;
+      await route.fulfill({
+        json: testFeed(feedKeys(route), {
+          telegram: { maxAge: 3600, data: { username: 'ham_bn', name: 'Updated Telegram' } },
+        }),
+      });
+    });
+    await page.goto('/links/');
+    await expect(page.getByText('Saved Telegram', { exact: true })).toBeVisible();
+    await expect(page.locator('.links-live-pill')).toHaveCount(0);
+    release();
+    await expect(page.getByText('Updated Telegram', { exact: true })).toBeVisible();
+  });
+
+  test('a server cooldown is not bypassed by tapping Links', async ({ page }) => {
+    let batches = 0;
+    await page.route('**/api/site**', (route) => {
+      batches++;
+      return route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '120' },
+        json: { error: 'busy' },
+      });
+    });
+    await page.goto('/');
+    await expect.poll(() => batches).toBe(1);
+    await page.locator('nav a[href="/links/"]').tap();
+    await expect(
+      page.getByRole('region', { name: 'LinkedIn profile' }).getByRole('status'),
+    ).toContainText('unavailable');
+    expect(batches).toBe(1);
+  });
+
+  test('reconnecting recovers an offline batch without waiting for the cooldown', async ({
+    page,
+  }) => {
+    let batches = 0;
+    await page.route('**/api/site**', async (route) => {
+      batches++;
+      if (batches === 1) {
+        await page.evaluate(() =>
+          Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }),
+        );
+        return route.abort('internetdisconnected');
+      }
+      return route.fulfill({
+        json: testFeed(feedKeys(route), {
+          telegram: { maxAge: 3600, data: { username: 'ham_bn', name: 'Back online' } },
+        }),
+      });
+    });
+    await page.goto('/links/');
+    await expect(
+      page.getByRole('region', { name: 'LinkedIn profile' }).getByRole('status'),
+    ).toContainText('unavailable');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+      window.dispatchEvent(new Event('online'));
+    });
+    await expect(page.getByText('Back online', { exact: true })).toBeVisible();
+    expect(batches).toBe(2);
+  });
+});

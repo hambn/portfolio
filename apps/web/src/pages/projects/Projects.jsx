@@ -14,7 +14,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { GIT_HOSTS, featuredProjects, projectAccounts } from '@portfolio/shared/projects';
 import { PortfolioData } from '../../lib/data.js';
 import { useContent } from '../../hooks/useContent.js';
-import { ensureCards, useSiteCard } from '../../lib/siteFeed.js';
+import { ensureCards, ensureProjects, useSiteCard } from '../../lib/siteFeed.js';
 import { storage } from '../../lib/storage.js';
 import Icon from '../../components/Icon.jsx';
 import './projects.css';
@@ -177,7 +177,7 @@ export default function Projects() {
   // Fresh from the visit's one API request when another page already made it;
   // otherwise this asks for it now (during render, so the entry reads as
   // pending rather than missing on the way in).
-  useMemo(() => ensureCards(['projects']), []);
+  useMemo(ensureProjects, []);
   const feed = useSiteCard('projects');
   const body = feed.status === 'ready' ? feed.data : null;
   const usable = Array.isArray(body?.featured) && Array.isArray(body?.sections);

@@ -3,7 +3,7 @@
 // hydration; other routes load when opened.
 import { lazy } from 'react';
 import { PortfolioData } from '../lib/data.js';
-import { ensureCards, ensureLinkCards } from '../lib/siteFeed.js';
+import { ensureProjects, ensureLinkCards } from '../lib/siteFeed.js';
 import { canPrefetch } from '../lib/router.js';
 
 const ASSET_RELOAD_PARAM = '__asset_reload';
@@ -107,7 +107,7 @@ export function prepareRoute(route, { recover = false } = {}) {
   if (page === 'blog' && slug) tasks.push(PortfolioData.getPostHtml(slug));
   if (page === 'projects') {
     tasks.push(PortfolioData.getProjects());
-    ensureCards(['projects']);
+    ensureProjects();
   }
   if (page === 'links' || page === 'resume') {
     tasks.push(

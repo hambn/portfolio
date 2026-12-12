@@ -10,12 +10,11 @@ import { useEffect, useRef, useState } from 'react';
  * nothing until it comes back, then fetches at once only if a poll came due
  * while it was away (an hourly card seen a minute ago just re-arms its timer).
  *
- * `seed` (from useCardFeed) lets the one batch /links response stand in for the
+ * `seed` (from useCardFeed) lets the one batch /site response stand in for the
  * initial request. While it is 'pending' the hook waits rather than racing the
  * batch; a 'ready' seed still inside its max-age is delivered without any
- * request at all. A stale, missing or errored seed falls through to fetching,
- * except when the batch found the API itself unreachable: that is reported at
- * once, so the card can turn to another source, and retried one interval on.
+ * request at all. Saved profiles remain visible during a refresh. Failed
+ * batches have their own retries before the direct provider fallback runs.
  */
 export function usePolledJSON(url, intervalMs, onData, seed) {
   const [loading, setLoading] = useState(false);
@@ -97,7 +96,8 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
 
     const fresh = seedRef.current;
     const usable =
-      fresh?.status === 'ready' && Date.now() - fresh.receivedAt < (fresh.maxAgeMs || 0);
+      fresh?.status === 'ready' &&
+      (fresh.stale || Date.now() - fresh.receivedAt < (fresh.maxAgeMs || 0));
     if (usable) {
       cb.current(fresh.data, true);
       firstRequest = false;
@@ -106,17 +106,18 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
       setError(null);
       // Live cards still poll, just starting one interval out instead of now.
       if (intervalMs > 0) timer = setTimeout(load, intervalMs);
-    } else if (fresh?.status === 'missing' && fresh.unreachable) {
-      // The batch just found the API unreachable: asking it again for this one
-      // card would only spend another timeout. Report it now, so the caller
-      // can turn to another source, and try again on the card's own schedule.
+    } else if (fresh?.status === 'missing' && fresh.generation > 0) {
+      // The batch already retried this card. Do not fan out into one more
+      // request per endpoint; let direct providers or the normal poll recover.
       setLoading(false);
-      setError('API unreachable');
+      setError('Card unavailable');
       if (intervalMs > 0) timer = setTimeout(load, intervalMs);
     } else {
       load();
     }
     const resume = () => {
+      // siteFeed owns reconnection for a batch interrupted by going offline.
+      if (fresh?.offline) return;
       if (document.hidden) {
         clearTimeout(timer);
         return;

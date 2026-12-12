@@ -1,21 +1,26 @@
-// Shared /site batches for the requested cards and projects. A route can
-// start its batch on link intent without requesting unrelated pages' data.
-//
-// Every entry keeps the max-age its own route would have sent. A page that
-// needs an entry asks with ensureCards(): entries still fresh cost nothing,
-// entries already on their way are waited for, and only the rest go into one
-// further request. Live data stays live: Spotify playback has a max-age of 0,
-// so it is never served from here twice.
-//
-// Entries are also kept in localStorage for as long as that max-age lasts, so
-// a reload or a return visit inside it renders at once and asks for nothing.
 import { useSyncExternalStore } from 'react';
 import { apiUrl } from './api.js';
 import { storage } from './storage.js';
+import { PortfolioData } from './data.js';
 
 // Long enough for a cold API, short enough that a card with a source of its own
 // (GitHub, GitLab, Discord, the projects listing) is not kept waiting on a dead one.
 const TIMEOUT_MS = 8000;
+const MAX_ATTEMPTS = 3;
+const TOTAL_BUDGET_MS = 15_000;
+const RETRY_HOLD_MS = 60_000;
+const STALE_MS = 24 * 60 * 60 * 1000;
+// A saved profile can fill a card while the network catches up. Never invent
+// a live presence, playback state, or current project list from stale data.
+const PROFILES = new Set([
+  'telegram',
+  'x',
+  'linkedin',
+  'github',
+  'gitlab',
+  'githubContributions',
+  'gitlabContributions',
+]);
 
 // Links config key -> the batch entries that card reads. A card absent from
 // links.json is never requested.
@@ -39,8 +44,69 @@ export function ensureLinkCards(config) {
     if (DIRECT_CAPABLE.has(key) && !config[key].apiEndpoint) return [];
     return cards;
   });
-  // Projects share the cacheable batch; live Spotify playback stays separate.
+  if (config?.spotify?.userId && config.spotify.apiEndpoint) keys.push('spotify');
+  // The Spotify library is cacheable; playback stays live and on demand.
   ensureCards([...keys, 'projects']);
+}
+
+function canWarmFeed() {
+  const connection = navigator.connection;
+  return !connection?.saveData && !/^(slow-2g|2g)$/.test(connection?.effectiveType);
+}
+
+// If Projects is the entry page, include it in the same batch rather than
+// sending a projects-only request just before the background warm-up.
+export function ensureProjects() {
+  if (typeof window === 'undefined') return;
+  const links = PortfolioData.peek('links');
+  if (links && canWarmFeed()) ensureLinkCards(links);
+  else ensureCards(['projects']);
+}
+
+// The initial HTML carries links.json, so the only background request is
+// the shared JSON. Never fetch route JS, fonts, artwork, sockets or tokens here.
+export function warmSiteFeed() {
+  // Recover an interrupted visit in one batch rather than letting each card
+  // reconnect separately. A server refusal or Retry-After is not an outage.
+  const reconnect = () => {
+    const interrupted = [...entries.keys()].filter((key) => entries.get(key).offline);
+    if (interrupted.length) ensureCards(interrupted, { force: true });
+  };
+  window.addEventListener('online', reconnect);
+  const cancelWarmup = canWarmFeed() ? afterLoad() : null;
+  return () => {
+    window.removeEventListener('online', reconnect);
+    cancelWarmup?.();
+  };
+}
+
+function afterLoad() {
+  // A stalled avatar must not prevent a usable, already hydrated page from
+  // warming its data indefinitely.
+  let loaded = document.readyState === 'complete';
+  const onLoad = () => {
+    loaded = true;
+    start();
+  };
+  const timer = setTimeout(onLoad, 2500);
+  const start = () => {
+    if (!loaded || document.hidden || !navigator.onLine) return;
+    cleanup();
+    PortfolioData.getLinks()
+      .then(ensureLinkCards)
+      .catch(() => {});
+  };
+  const cleanup = () => {
+    clearTimeout(timer);
+    window.removeEventListener('load', onLoad);
+    window.removeEventListener('online', start);
+    document.removeEventListener('visibilitychange', start);
+  };
+  window.addEventListener('load', onLoad);
+  window.addEventListener('online', start);
+  document.addEventListener('visibilitychange', start);
+  start();
+  return cleanup;
 }
 
 const PENDING = Object.freeze({ status: 'pending', generation: 0 });
@@ -57,14 +123,15 @@ const notify = () => listeners.forEach((listener) => listener());
 
 // Bump the suffix when the shape of a stored entry changes.
 const STORE_KEY = 'site_feed_v1';
-const storable = (entry, now) =>
+const storable = (key, entry, now) =>
   entry?.status === 'ready' &&
   entry.data != null &&
   typeof entry.receivedAt === 'number' &&
   typeof entry.maxAgeMs === 'number' &&
   // A clock set back since the entry was stored would keep it alive too long.
   entry.receivedAt <= now &&
-  now - entry.receivedAt < entry.maxAgeMs;
+  entry.maxAgeMs > 0 &&
+  now - entry.receivedAt < (PROFILES.has(key) ? STALE_MS : entry.maxAgeMs);
 
 let restored = false;
 /** Once per visit, before the first read: take up what the last visit left. */
@@ -74,7 +141,7 @@ function restore() {
   try {
     const now = Date.now();
     for (const [key, entry] of Object.entries(JSON.parse(storage.get(STORE_KEY) || '{}'))) {
-      if (entries.has(key) || !storable(entry, now)) continue;
+      if (entries.has(key) || !storable(key, entry, now)) continue;
       const { data, receivedAt, maxAgeMs } = entry;
       settle(key, { status: 'ready', data, receivedAt, maxAgeMs });
     }
@@ -86,85 +153,119 @@ function restore() {
 function persist() {
   const now = Date.now();
   const kept = {};
-  for (const [key, { data, receivedAt, maxAgeMs, ...entry }] of entries) {
-    if (storable({ ...entry, data, receivedAt, maxAgeMs }, now))
-      kept[key] = { status: 'ready', data, receivedAt, maxAgeMs };
+  for (const [key, entry] of entries) {
+    if (!storable(key, entry, now)) continue;
+    const { data, receivedAt, maxAgeMs } = entry;
+    kept[key] = { status: 'ready', data, receivedAt, maxAgeMs };
   }
   storage.set(STORE_KEY, JSON.stringify(kept));
 }
 
-// An entry the API just had nothing for is not asked for again straight away:
-// its consumer has already fallen back, and a second batch would only repeat
-// the failure.
-const MISSING_HOLD_MS = 60 * 1000;
-// When a batch last found the API itself unreachable; 0 while it answers.
-let unreachableAt = 0;
-const fresh = (key) => {
-  const entry = entries.get(key);
-  if (entry?.status === 'missing') return Date.now() - entry.receivedAt < MISSING_HOLD_MS;
-  return entry?.status === 'ready' && Date.now() - entry.receivedAt < entry.maxAgeMs;
-};
+function fresh(entry, now) {
+  return entry?.status === 'ready' && now - entry.receivedAt < entry.maxAgeMs;
+}
 
-async function request(keys) {
-  keys.forEach((key) => inFlight.add(key));
-  // Deferred: a page may ask during its render, and subscribers must not be
-  // told mid-render. Their next read already sees the entries as pending.
-  queueMicrotask(notify);
+function retryAfter(value) {
+  if (!value) return 0;
+  const ms = Number.isFinite(Number(value)) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Math.max(0, ms || 0);
+}
+
+async function fetchBatch(keys, timeoutMs) {
+  if (timeoutMs <= 0 || !navigator.onLine) return { offline: !navigator.onLine };
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let cards = null;
-  // The API itself did not answer (offline, timed out, a 5xx), as opposed to
-  // answering without one card. Consumers skip their own request to it and go
-  // straight to whatever else they have.
-  let unreachable = false;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(apiUrl(`/site?include=${encodeURIComponent(keys.join(','))}`), {
+    const include = encodeURIComponent(keys.join(','));
+    const response = await fetch(apiUrl(`/site?include=${include}&spotify=library`), {
       cache: 'no-store',
       signal: controller.signal,
     });
-    if (response.ok) cards = (await response.json())?.cards || null;
-    else unreachable = response.status >= 500;
+    if (!response.ok) {
+      const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
+      return { retryable, delay: retryAfter(response.headers.get('Retry-After')) };
+    }
+    const { cards } = await response.json();
+    return { cards, retryable: true };
   } catch {
-    // A failed batch is not an error a page shows: each consumer falls back
-    // to its own source or its own failure state.
-    unreachable = true;
+    // A dropped connection can also leave a truncated JSON body.
+    return { retryable: true, offline: !navigator.onLine };
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(timer);
   }
-  const receivedAt = Date.now();
-  unreachableAt = unreachable ? receivedAt : 0;
-  for (const key of keys) {
-    inFlight.delete(key);
-    const card = cards?.[key];
-    settle(
-      key,
-      !card || card.error || card.data == null
-        ? { status: 'missing', receivedAt, unreachable }
-        : { status: 'ready', data: card.data, receivedAt, maxAgeMs: (card.maxAge || 0) * 1000 },
-    );
-  }
-  persist();
-  notify();
 }
 
-/**
- * Make sure each entry is fresh or on its way. `force` asks again even for a
- * fresh entry (a retry button).
- */
+// Keep the unresolved keys reserved across backoff. Opening Links in the
+// meantime joins this request; successful siblings are published immediately.
+async function request(keys) {
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  let pending = keys;
+  for (let attempt = 0; pending.length; attempt++) {
+    const {
+      cards,
+      retryable,
+      offline,
+      delay = 0,
+    } = await fetchBatch(pending, Math.min(TIMEOUT_MS, deadline - Date.now()));
+    const receivedAt = Date.now();
+    const again = [];
+    const backoff = Math.max(delay, 1000 * 2 ** attempt) + Math.random() * 200;
+    const canRetry =
+      retryable &&
+      attempt + 1 < MAX_ATTEMPTS &&
+      receivedAt + backoff + 1000 < deadline &&
+      navigator.onLine;
+    for (const key of pending) {
+      const card = cards?.[key];
+      if (card && !card.error && card.data != null) {
+        settle(key, {
+          status: 'ready',
+          data: card.data,
+          receivedAt,
+          maxAgeMs: (card.maxAge || 0) * 1000,
+        });
+      } else if (canRetry && card?.retryable !== false) {
+        again.push(key);
+        continue;
+      } else {
+        const retryAt = receivedAt + Math.max(RETRY_HOLD_MS, delay);
+        const previous = entries.get(key);
+        if (PROFILES.has(key) && storable(key, previous, receivedAt)) {
+          settle(key, { ...previous, stale: true, retryAt, offline });
+        } else {
+          settle(key, { status: 'missing', receivedAt, retryAt, offline });
+        }
+      }
+      inFlight.delete(key);
+    }
+    if (again.length !== pending.length) {
+      persist();
+      notify();
+    }
+    pending = again;
+    if (pending.length) {
+      await new Promise((resolve) => setTimeout(resolve, backoff));
+    }
+  }
+}
+
 export function ensureCards(keys, { force = false } = {}) {
   if (typeof window === 'undefined') return;
   restore();
-  const wanted = keys.filter((key) => !inFlight.has(key) && (force || !fresh(key)));
+  const now = Date.now();
+  const wanted = keys.filter((key) => {
+    const entry = entries.get(key);
+    return !inFlight.has(key) && (force || (!fresh(entry, now) && !(entry?.retryAt > now)));
+  });
   if (!wanted.length) return;
-  // The API did not answer a moment ago: do not spend another timeout on it.
-  // Every consumer already knows how to carry on without its entry.
-  if (!force && Date.now() - unreachableAt < MISSING_HOLD_MS) {
-    const receivedAt = Date.now();
-    for (const key of wanted) settle(key, { status: 'missing', receivedAt, unreachable: true });
-    queueMicrotask(notify);
-    return;
+  for (const key of wanted) {
+    inFlight.add(key);
+    const entry = entries.get(key);
+    if (PROFILES.has(key) && storable(key, entry, now)) settle(key, { ...entry, stale: true });
   }
-  request(wanted);
+  // A page may call this during render, so notify other consumers afterwards.
+  queueMicrotask(notify);
+  void request(wanted);
 }
 
 /**
@@ -175,7 +276,9 @@ export function ensureCards(keys, { force = false } = {}) {
 export function cardSeed(key) {
   restore();
   if (inFlight.has(key)) {
-    const generation = entries.get(key)?.generation ?? 0;
+    const entry = entries.get(key);
+    if (entry?.stale) return entry;
+    const generation = entry?.generation ?? 0;
     return generation ? pendingSeed(key, generation) : PENDING;
   }
   return entries.get(key) ?? MISSING;

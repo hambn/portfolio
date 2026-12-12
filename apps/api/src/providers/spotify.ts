@@ -1,4 +1,6 @@
 import type { Services } from '../contracts.js';
+import { withCache } from '../lib/cache.js';
+import { MINUTE } from '../lib/ttl.js';
 import { json, fetchWithTimeout, readJSON, CORS } from '../lib/http.js';
 import { spotifyData, spotifyPlaylistData, tokenData } from '../lib/schemas.js';
 
@@ -108,18 +110,44 @@ async function spotifyGet(services: Services, path: string, accessToken: string 
   }
 }
 
-// Spotify attaches a ~185-country `available_markets` array to every track and
-// album (~110 KB of unused JSON in a single `/spotify` payload). Strip it so
-// the card receives only what it renders.
-function stripMarkets<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(stripMarkets) as T;
+// Spotify attaches ~185-country availability lists to every track and album.
+// The background batch also omits unused metadata, pagination and descriptions.
+const libraryFields = new Set([
+  'libraryOnly',
+  'profile',
+  'display_name',
+  'followers',
+  'total',
+  'topTracks',
+  'topArtists',
+  'recent',
+  'playlists',
+  'items',
+  'track',
+  'tracks',
+  'artists',
+  'album',
+  'played_at',
+  'duration_ms',
+  'external_urls',
+  'spotify',
+  'id',
+  'name',
+  'uri',
+  'images',
+  'url',
+  'width',
+  'height',
+]);
+function compact(value: unknown, libraryOnly: boolean): unknown {
+  if (Array.isArray(value)) return value.map((item) => compact(item, libraryOnly));
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
-      if (k === 'available_markets') continue;
-      out[k] = stripMarkets(v);
+      if (k === 'available_markets' || (libraryOnly && !libraryFields.has(k))) continue;
+      out[k] = compact(v, libraryOnly);
     }
-    return out as T;
+    return out;
   }
   return value;
 }
@@ -160,7 +188,17 @@ export async function handle(request: Request, services: Services) {
     return new Response(JSON.stringify({ status, playbackOnly: true }), { headers });
   }
 
-  // GET /spotify — everything in one request, all fetched in parallel
+  return aggregate(services, false);
+}
+
+// A visit can warm the library without asking Spotify what is playing or
+// putting live playback into the shared edge cache. The full endpoint and
+// playback-only polls remain no-store.
+export function library(request: Request, services: Services) {
+  return withCache(services, request, () => aggregate(services, true), '/spotify/library');
+}
+
+async function aggregate(services: Services, libraryOnly: boolean) {
   const token = await getSpotifyToken(services);
   if ('error' in token) return json({ error: token.error }, token.status);
 
@@ -172,10 +210,12 @@ export async function handle(request: Request, services: Services) {
       ['topArtists', '/me/top/artists?time_range=medium_term&limit=10'] as const,
       ['recent', '/me/player/recently-played?limit=10'] as const,
       ['playlists', '/me/playlists?limit=50'] as const,
-    ].map(async ([name, path]) => ({
-      name,
-      result: await spotifyGet(services, path, token.access_token),
-    })),
+    ]
+      .filter(([name]) => !libraryOnly || name !== 'status')
+      .map(async ([name, path]) => ({
+        name,
+        result: await spotifyGet(services, path, token.access_token),
+      })),
   );
 
   const unauthorized = endpointResults.find(({ result }) => result.status === 401);
@@ -194,6 +234,9 @@ export async function handle(request: Request, services: Services) {
     endpointResults.map(({ name, result }) => [name, result.data]),
   ) as Record<string, Awaited<ReturnType<typeof spotifyGet>>['data']>;
   const { status, profile, topTracks, topArtists, recent, playlists } = values;
+
+  if (libraryOnly && !profile && !topTracks && !topArtists && !recent && !playlists)
+    return json({ error: 'spotify_unavailable' }, 503);
 
   // Fetch context playlist details if currently playing from one
   const contextId =
@@ -222,21 +265,28 @@ export async function handle(request: Request, services: Services) {
     : null;
 
   return json(
-    stripMarkets({
-      status: { ...(status ?? { playing: false }), contextPlaylist },
-      // /me also answers with the account's country, plan and content settings.
-      // The card shows none of them, so only what it does show is passed on.
-      profile: profile && {
-        id: profile.id,
-        display_name: profile.display_name,
-        images: profile.images,
-        followers: profile.followers,
-        external_urls: profile.external_urls,
+    compact(
+      {
+        ...(libraryOnly
+          ? { libraryOnly: true }
+          : { status: { ...(status ?? { playing: false }), contextPlaylist } }),
+        // /me also answers with the account's country, plan and content settings.
+        // The card shows none of them, so only what it does show is passed on.
+        profile: profile && {
+          id: profile.id,
+          display_name: profile.display_name,
+          images: profile.images,
+          followers: profile.followers,
+          external_urls: profile.external_urls,
+        },
+        topTracks: libraryOnly ? { items: topTracks?.items?.slice(0, 6) } : topTracks,
+        topArtists,
+        recent: libraryOnly ? { items: recent?.items?.slice(0, 6) } : recent,
+        playlists: playlists?.items?.filter((p) => p.owner?.id === profile?.id && p.public) ?? [],
       },
-      topTracks,
-      topArtists,
-      recent,
-      playlists: playlists?.items?.filter((p) => p.owner?.id === profile?.id && p.public) ?? [],
-    }),
+      libraryOnly,
+    ),
+    200,
+    libraryOnly ? MINUTE : 0,
   );
 }

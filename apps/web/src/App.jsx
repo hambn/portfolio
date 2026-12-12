@@ -6,6 +6,7 @@ import ErrorState from './components/ErrorState.jsx';
 import NotFound from './components/NotFound.jsx';
 import { pageComponent, pageOf, prepareRoute } from './pages/index.js';
 import { canPrefetch, currentRoute, routeOf } from './lib/router.js';
+import { warmSiteFeed } from './lib/siteFeed.js';
 
 // How long a navigation waits for the next page's code before showing the
 // loading state in its place.
@@ -68,6 +69,10 @@ export default function App({ initialRoute, initialPage }) {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  // Share one non-blocking data batch with subsequent routes, including touch
+  // navigation where there may be no time between intent and the tap.
+  useEffect(warmSiteFeed, []);
 
   // Register WebMCP tools once the app mounts when the browser supports it.
   useEffect(() => {

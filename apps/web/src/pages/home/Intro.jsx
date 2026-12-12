@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { avatarImage } from '../../lib/api.js';
-import { canPrefetch, followRoute, routeHref } from '../../lib/router.js';
-import { ensureCards, useSiteCard } from '../../lib/siteFeed.js';
+import { followRoute, routeHref } from '../../lib/router.js';
+import { useSiteCard } from '../../lib/siteFeed.js';
 import Icon from '../../components/Icon.jsx';
 
 const AVATAR_SIZE = 72;
@@ -25,19 +25,6 @@ function introAvatar(profile) {
 export default function Intro({ profile }) {
   // falls back to the one-line bio used for meta/cards
   const paragraphs = profile?.intro?.length ? profile.intro : [profile?.bio].filter(Boolean);
-  // Fetch only the presence dot after engagement, not the entire Links feed.
-  useEffect(() => {
-    if (!canPrefetch() || profile?.discordEnabled === false) return;
-    const controller = new AbortController();
-    const showPresence = (event) => {
-      if (event.target instanceof Element && event.target.closest('a[href]')) return;
-      controller.abort();
-      ensureCards(['discord']);
-    };
-    for (const type of ['scroll', 'keydown', 'pointerdown'])
-      window.addEventListener(type, showPresence, { signal: controller.signal, passive: true });
-    return () => controller.abort();
-  }, [profile?.discordEnabled]);
   const discord = useSiteCard('discord');
   const data = discord.status === 'ready' ? discord.data : null;
   const status = data?.status || data?.discord_status;
