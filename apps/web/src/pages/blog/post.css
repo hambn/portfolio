@@ -1,0 +1,266 @@
+/* post.css — around a post's body: progress line, header, table of contents,
+ * source and share row, neighbouring posts. */
+
+/* Pure CSS scroll-driven reading progress hairline pinned under the nav.
+ * Costs zero JS; silently absent where scroll timelines are unsupported or
+ * motion is reduced. */
+.blog-progress {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .blog-progress {
+      display: block;
+      position: fixed;
+      top: 55px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 51;
+      background: var(--primary);
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      pointer-events: none;
+      animation: blog-progress-fill linear both;
+      animation-timeline: scroll(root block);
+    }
+    @media (max-width: 639px) {
+      .blog-progress {
+        top: 51px;
+      }
+    }
+  }
+}
+@keyframes blog-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.blog-back {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px 10px;
+  margin: 0 0 22px -10px;
+  border-radius: var(--radius-md);
+  color: var(--foreground-muted);
+  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition:
+    color var(--transition-base),
+    background-color var(--transition-base);
+}
+@media (hover: hover) {
+  .blog-back:hover {
+    color: var(--foreground);
+    background: var(--background-muted);
+  }
+}
+
+/* Single post header */
+.post-date {
+  font-size: var(--text-xs);
+  color: var(--foreground-subtle);
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.post-read::before {
+  content: '·';
+  margin: 0 8px;
+  color: var(--foreground-faint);
+}
+.post-title {
+  text-wrap: balance;
+  font-size: clamp(1.35rem, 3.2vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+  line-height: 1.25;
+}
+.post-header-tags {
+  margin-bottom: 28px;
+}
+
+/* Table of contents: compact disclosure on medium/mobile, right margin rail on wide screens. */
+.post-toc-inline {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 24px;
+  padding: 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--glass);
+  font-size: var(--text-xs);
+  color: var(--foreground-muted);
+}
+.post-toc-inline[open] {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+}
+.post-toc-inline summary {
+  cursor: pointer;
+  color: var(--foreground-subtle);
+  font-weight: 500;
+  user-select: none;
+}
+.post-toc-inline[open] summary {
+  margin-bottom: 10px;
+  color: var(--foreground);
+}
+.post-toc-rail {
+  display: none;
+}
+.post-toc-heading {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--foreground-subtle);
+  margin: 0 0 10px;
+}
+.post-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.post-toc-list a {
+  display: block;
+  padding: 1px 0 1px 12px;
+  margin-left: -1px;
+  border-left: 1.5px solid transparent;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--foreground-subtle);
+  transition:
+    color var(--transition-base),
+    border-color var(--transition-base);
+}
+.post-toc-list li.is-sub a {
+  padding-left: 22px;
+}
+.post-toc-list a.is-active {
+  color: var(--primary);
+  border-left-color: var(--primary);
+}
+@media (hover: hover) {
+  .post-toc-list a:hover {
+    color: var(--foreground);
+  }
+}
+@media (min-width: 1360px) {
+  .post-toc-inline {
+    display: none;
+  }
+  .post-toc-rail {
+    display: block;
+    position: fixed;
+    top: 96px;
+    left: calc(50% + 464px);
+    width: min(210px, calc(50vw - 480px));
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+  }
+}
+
+/* Where the post lives in the repository + quick link copy. */
+.post-meta-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 48px;
+}
+.post-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-xs);
+  color: var(--foreground-subtle);
+  word-break: break-all;
+  transition: color var(--transition-base);
+}
+.post-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--glass);
+  color: var(--foreground-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    color var(--transition-base),
+    border-color var(--transition-base);
+}
+@media (hover: hover) {
+  .post-source:hover {
+    color: var(--foreground);
+  }
+  .post-share:hover {
+    color: var(--foreground);
+    border-color: var(--hairline-strong);
+  }
+}
+.post-source > .icon-nudge {
+  font-size: 11px;
+}
+
+/* The posts either side of this one, at its foot. */
+.post-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline);
+}
+.post-step {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--transition-base),
+    background-color var(--transition-base);
+}
+@media (hover: hover) {
+  .post-step:hover {
+    border-color: var(--hairline-strong);
+    background: var(--glass);
+  }
+}
+.post-step.is-newer {
+  text-align: right;
+}
+.post-step-label {
+  font-size: var(--text-xs);
+  color: var(--foreground-subtle);
+}
+.post-step-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--foreground);
+}
+@media (max-width: 559px) {
+  .post-steps {
+    grid-template-columns: 1fr;
+  }
+  .post-steps > span {
+    display: none;
+  }
+}

@@ -120,6 +120,8 @@ export function buildBlogIndex(blogsDir) {
         throw new Error(`${path}: file name must be lowercase letters, digits and hyphens`);
       if (meta.date && !validDate(meta.date))
         throw new Error(`${path}: date "${meta.date}" is not a real YYYY-MM-DD date`);
+      if (meta.updated && !validDate(meta.updated))
+        throw new Error(`${path}: updated "${meta.updated}" is not a real YYYY-MM-DD date`);
       const text = dropRepeatedTitle(body, meta.title);
       const words = wordCount(text);
       return {
@@ -127,6 +129,7 @@ export function buildBlogIndex(blogsDir) {
         path: path.split('\\').join('/'),
         title: meta.title,
         date: meta.date || '',
+        ...(meta.updated ? { updated: meta.updated } : {}),
         description: meta.description || meta.excerpt || '',
         tags: Array.isArray(meta.tags) ? meta.tags : [],
         words,

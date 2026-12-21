@@ -275,3 +275,19 @@ Measured in a browser against a local production build and the live API.
 - **The contact token is minted on first use.** `/links/` asked the API for
   one on every load; it is now requested when the form is first focused or
   touched. Sending still waits out the token's minimum age.
+
+## Font, feeds and structure pass
+
+- **JetBrains Mono is cut from the official release** (`scripts/build-fonts.py`):
+  40.4 KB → 15.9 KB for the upright file every page preloads, 43.0 KB → 17.5 KB
+  for the italic. It gains the arrows and box-drawing marks the packaged latin
+  file lacks, and loses the coding ligatures.
+- **The API is same-origin.** `api.portfolio.hgh.dev` no longer answers as an
+  API, so `npm run dev` and the link-card fallbacks now use `/api`.
+- **Feeds carry whole posts.** `feed.xml` has `content:encoded`, and both feeds
+  drop the copy buttons and heading anchors and use absolute links.
+- **`updated` in a post's frontmatter** sets the modified date in the page,
+  JSON-LD, sitemap and JSON feed.
+- **Structure.** `prerender.mjs` is split by output under `scripts/prerender/`,
+  the blog's CSS sits beside its page in three files, and the blog and projects
+  pages share one `SearchField`.

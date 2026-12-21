@@ -1,0 +1,92 @@
+/* search-field.css — components/SearchField.jsx, on the blog and projects lists. */
+
+.search-field {
+  position: relative;
+  flex: 1;
+}
+.search-field-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--foreground-subtle);
+  font-size: 15px;
+  pointer-events: none;
+  transition: color var(--transition-base);
+}
+.search-field:focus-within .search-field-icon {
+  color: var(--primary);
+}
+.search-field-input {
+  width: 100%;
+  padding: 8px 34px 8px 34px;
+  background: var(--background-subtle);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  outline: none;
+  transition:
+    border-color var(--transition-base),
+    box-shadow var(--transition-base);
+}
+.search-field-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--foreground-subtle);
+  font-size: 13px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .search-field-clear:hover {
+    color: var(--foreground);
+    background: var(--background-muted);
+  }
+}
+/* The key that focuses the field (components/Keys.jsx), until it is in use. */
+.search-field-key {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--foreground-subtle);
+  pointer-events: none;
+}
+.search-field-input:focus ~ .search-field-key {
+  display: none;
+}
+@media (hover: none) {
+  .search-field-key {
+    display: none;
+  }
+}
+.search-field-input::placeholder {
+  color: var(--foreground-subtle);
+}
+@media (hover: hover) {
+  .search-field-input:hover {
+    border-color: var(--hairline-strong);
+  }
+}
+.search-field-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}

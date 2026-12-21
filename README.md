@@ -53,7 +53,7 @@ using **Workers Static Assets** (`.github/workflows/deploy.yml`).
 - Only `/api/*` and `/discord/socket` invoke the Worker (`run_worker_first` in
   `apps/api/wrangler.jsonc`), keeping your 100k/day Worker quota separate.
 - Security and immutable asset cache headers live in `apps/web/public/_headers`.
-- Custom domains (`hgh.dev`, `www.hgh.dev`, `api.portfolio.hgh.dev`) live under
+- Custom domains (`hgh.dev`, `www.hgh.dev`) live under
   **Cloudflare Dashboard → Workers & Pages → portfolio → Settings → Domains & Routes**.
 
 Manual deploy (site + API together):
@@ -90,7 +90,7 @@ profiles and Discord live presence. External navigation links remain external.
 
 ### Cloudflare Worker (current — free)
 
-Served at `https://api.portfolio.hgh.dev`. Nothing sensitive is committed —
+Served at `https://hgh.dev/api`. Nothing sensitive is committed —
 `npm run api:deploy` passes public config (`STEAM_ID`, `DISCORD_ID`,
 `LINKEDIN_URL`, `CACHE_VERSION`) via `wrangler --var`, while credentials
 (`SPOTIFY_CLIENT_ID`, `SPOTIFY_REFRESH_TOKEN`, `STEAM_API_KEY`, `MAIL_API_KEY`,
@@ -280,10 +280,10 @@ container serves the site at `/`; `BASE_PATH` is for GitHub project pages.
 SITE_URL=https://my.domain docker compose -f deploy/compose.yaml up -d --build
 ```
 
-Nginx forwards `/api/` and the Discord WebSocket to the API container. The frontend
-Docker build defaults to `VITE_API_BASE_URL=/api`; standalone frontend builds default
-to the production Worker. Override `VITE_API_BASE_URL` at build time for another API.
-For local development, run `npm run api:serve` and `VITE_API_BASE_URL=/api npm run dev`.
+Nginx forwards `/api/` and the Discord WebSocket to the API container. Every
+build defaults to `VITE_API_BASE_URL=/api`; override it at build time for an API on
+another origin. `npm run dev` proxies `/api/` to the live API; to work on the API
+itself, run `npm run api:serve` and `API_PROXY_TARGET=http://localhost:8787 npm run dev`.
 
 The named `api-data` volume stores tokens, snapshots and cached images. Keep it
 across container replacements. Back up its state directory as secret data. Cache

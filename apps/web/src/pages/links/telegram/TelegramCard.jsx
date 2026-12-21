@@ -38,7 +38,7 @@ function TelegramProfile({ username, apiEndpoint }) {
   const [copied, copyLink] = useCopy(href);
   const endpoint = new URL(
     apiEndpoint || apiUrl('/telegram'),
-    globalThis.location?.origin || 'https://api.portfolio.hgh.dev',
+    globalThis.location?.origin || 'https://hgh.dev',
   );
   endpoint.searchParams.set('username', username || '');
   const { loading, error } = usePolledJSON(

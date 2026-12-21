@@ -101,7 +101,8 @@ remove the Docker volume unless you intend to discard it.
 | `API_CACHE_MAX_BYTES` | Node response/media cache budget, default 268435456 |
 | `API_PUBLIC_ORIGIN` | Optional external origin for direct Node access behind TLS |
 | `API_CLIENT_IP_HEADER` | Header a trusted proxy overwrites with the sender address (compose: `x-real-ip`); unset, Node uses the socket address |
-| `VITE_API_BASE_URL` | Frontend build setting; default production Worker, Docker default `/api` |
+| `VITE_API_BASE_URL` | Frontend build setting; default `/api` |
+| `API_PROXY_TARGET` | Where `npm run dev` proxies `/api/`; default the live API, `http://localhost:8787` for `npm run api:serve` |
 
 Telegram, GitHub, GitLab and contact-form identities come from
 `content/links/links.json`; the projects page's accounts and featured list come

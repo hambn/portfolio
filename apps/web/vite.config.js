@@ -110,14 +110,20 @@ function contentPlugin() {
 
 // base = deploy route. Default '/' (custom domain hgh.dev). Override per env,
 // e.g. BASE_PATH=/portfolio/ for a subpath deployment.
-// Production builds default to same-origin '/api' (unified Cloudflare Worker &
-// Docker nginx); local `vite` dev defaults to the live API unless overridden.
-export default defineConfig(({ command }) => {
-  process.env.VITE_API_BASE_URL ||= command === 'build' ? '/api' : 'https://api.portfolio.hgh.dev';
+// The API is same-origin '/api' everywhere: the unified Cloudflare Worker and the
+// Docker nginx serve it there, and dev proxies it. `npm run dev` proxies to the
+// live API unless API_PROXY_TARGET names another (`npm run api:serve` listens on
+// LOCAL_API); `vite preview` only ever asks the local one, so tests stay offline.
+const LOCAL_API = 'http://localhost:8787';
+const apiProxy = (target) => ({ '/api/': { target, changeOrigin: true, ws: true } });
+
+export default defineConfig(() => {
+  process.env.VITE_API_BASE_URL ||= '/api';
   return {
     base: process.env.BASE_PATH || '/',
     plugins: [contentPlugin()],
-    server: { proxy: { '/api/': { target: 'http://localhost:8787', ws: true } } },
+    server: { proxy: apiProxy(process.env.API_PROXY_TARGET || 'https://hgh.dev') },
+    preview: { proxy: apiProxy(LOCAL_API) },
     build: {
       // Emit .vite/manifest.json so the prerenderer can add modulepreload links
       // for each route's lazy chunk (scripts/prerender.mjs reads then removes it).

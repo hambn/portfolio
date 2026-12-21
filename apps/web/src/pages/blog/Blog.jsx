@@ -1,12 +1,10 @@
 // Blog.jsx — fully file-driven markdown blog
 //
-// Posts come from contents/blogs/**.md (any depth) via PortfolioData.
-// Metadata is read from each file's frontmatter; the slug is the filename
-// without .md and is reflected in the route (/blog/<slug>).
-//
-// Features: search, tag filtering, GitHub-flavored rendering with syntax
-// highlighting (highlight.js), mermaid diagrams, copy-to-clipboard, tables.
-import '../../styles/blog.css';
+// Posts come from content/blogs/**.md (any depth), indexed and rendered by the
+// build. The slug is the filename without .md and is the route (/blog/<slug>).
+import './blog.css';
+import './post.css';
+import './markdown.css';
 import React from 'react';
 import { useContent } from '../../hooks/useContent.js';
 import { navigate } from '../../lib/router.js';

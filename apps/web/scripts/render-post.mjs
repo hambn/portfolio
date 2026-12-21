@@ -94,6 +94,30 @@ function codeBlock(pre, code) {
   }
 }
 
+// What the page adds to an article for its own reader.
+const PAGE_CHROME = ['code-lang', 'code-copy', 'heading-anchor'];
+
+/**
+ * A rendered post as a feed carries it: without the copy buttons, language
+ * labels and `#` links, which do nothing in a reader, and with every link and
+ * image made absolute, since a reader has no page to resolve them against.
+ */
+export function feedHtml(html, pageUrl) {
+  const root = parseFragment(html);
+  walk(root, (node) => {
+    if (PAGE_CHROME.some((name) => hasClass(node, name))) {
+      const siblings = node.parentNode.childNodes;
+      siblings.splice(siblings.indexOf(node), 1);
+      return;
+    }
+    for (const name of ['href', 'src']) {
+      const value = attr(node, name);
+      if (value && URL.canParse(value, pageUrl)) setAttr(node, name, new URL(value, pageUrl).href);
+    }
+  });
+  return serialize(root);
+}
+
 /** Render a post body to the HTML the post page shows. */
 export function renderPost(body) {
   const root = parseFragment(marked.parse(body));

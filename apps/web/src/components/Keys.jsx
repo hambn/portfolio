@@ -44,14 +44,14 @@ const typing = (el) =>
 
 /** Focus the active page's search field, or open the blog search. */
 function focusSearch() {
-  const local = document.querySelector('.blog-search, .projects-search');
+  const local = document.querySelector('.search-field-input');
   if (local) {
     local.focus();
     return;
   }
   let tries = 0;
   const find = () => {
-    const field = document.querySelector('.blog-search');
+    const field = document.querySelector('.blog-page .search-field-input');
     if (field) field.focus();
     else if (tries++ < 40) window.requestAnimationFrame(find);
   };

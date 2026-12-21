@@ -1,8 +1,7 @@
 // SPA entry — app shell + history router.
 import React from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-// styles/fonts.css self-hosts JetBrains Mono (one woff2 for every weight —
-// no Google Fonts request).
+// Tokens, shared styles and the self-hosted JetBrains Mono.
 import './styles/index.css';
 
 import App from './App.jsx';

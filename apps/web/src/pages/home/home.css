@@ -160,12 +160,6 @@
     0 0 0 2px var(--background),
     0 0 0 4px var(--ring);
 }
-.btn:disabled,
-.btn[disabled] {
-  opacity: 0.45;
-  cursor: not-allowed;
-  pointer-events: none;
-}
 
 .btn-default {
   background: var(--primary-solid);
@@ -187,7 +181,7 @@
   border-color: var(--border-strong);
 }
 @media (hover: hover) {
-  .btn-default:hover:not(:disabled) {
+  .btn-default:hover {
     background: var(--primary-hover);
     border-color: var(--primary-hover);
     transform: translateY(-1px);
@@ -195,11 +189,11 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.16),
       0 6px 16px -4px rgba(37, 99, 235, 0.45);
   }
-  .btn-ghost:hover:not(:disabled) {
+  .btn-ghost:hover {
     background: color-mix(in srgb, var(--foreground) 5%, transparent);
     color: var(--foreground);
   }
-  .btn-outline:hover:not(:disabled) {
+  .btn-outline:hover {
     background: var(--background-subtle);
     border-color: color-mix(in srgb, var(--primary) 55%, var(--border-strong));
     color: var(--foreground);
@@ -357,8 +351,9 @@
 }
 .git-msg > span {
   display: block;
-  padding-left: 14px;
-  text-indent: -14px;
+  /* the width of the `- ` that starts it, so wrapped lines meet the text */
+  padding-left: 2ch;
+  text-indent: -2ch;
   color: var(--foreground-muted);
   line-height: 1.7;
 }
