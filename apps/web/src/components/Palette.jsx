@@ -2,22 +2,53 @@
 // a post or an action, Enter to run it. Loaded by Keys.jsx the first time it
 // is opened, with its styles, so no other visit pays for it.
 import './palette.css';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useContent } from '../hooks/useContent.js';
 import { PortfolioData } from '../lib/data.js';
 import { feedHref, navigate } from '../lib/router.js';
 import { REPO } from './Footer.jsx';
-import { toggleTheme } from './Nav.jsx';
+import { PALETTES, currentPalette, setPalette, toggleTheme, tryPalette } from '../lib/theme.js';
+import Icon from './Icon.jsx';
 import { warmLightPages } from '../pages/index.js';
 
-export default function Palette({ go, onClose }) {
+// kind -> the heading its rows sit under, and their icon.
+const KINDS = {
+  page: ['pages', 'arrow-right'],
+  post: ['posts', 'file'],
+  repo: ['repositories', 'git-commit'],
+  action: ['actions', 'terminal'],
+  color: ['colors', 'moon'],
+  link: ['links', 'arrow-up-right'],
+};
+
+/** The label with the first run of each typed word marked. */
+function marked(label, words) {
+  const lower = label.toLowerCase();
+  const word = words.find((entry) => lower.includes(entry));
+  if (!word) return label;
+  const from = lower.indexOf(word);
+  return (
+    <React.Fragment>
+      {label.slice(0, from)}
+      <mark>{label.slice(from, from + word.length)}</mark>
+      {label.slice(from + word.length)}
+    </React.Fragment>
+  );
+}
+
+/** `state` is 'open' or 'closing' (hooks/usePresence.js). */
+export default function Palette({ go, state, onClose }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const { data: posts } = useContent('blogIndex');
   const { data: linksData } = useContent('links');
   const { data: projectsData } = useContent('projects');
   const listRef = useRef(null);
+  const inputRef = useRef(null);
   const pointer = useRef({ x: -1, y: -1 });
+  // The scheme in use when this opened: the one to go back to.
+  const [worn] = useState(currentPalette);
+  const kept = useRef(worn);
 
   // Most commands open a page: fetch the small route chunks while one is picked.
   useEffect(() => {
@@ -32,6 +63,12 @@ export default function Palette({ go, onClose }) {
         before.focus({ preventScroll: true });
     };
   }, []);
+
+  // Asked for again while it was on its way out: it is still mounted, so
+  // autoFocus will not run a second time.
+  useEffect(() => {
+    if (state === 'open') inputRef.current?.focus();
+  }, [state]);
 
   const items = useMemo(() => {
     const links = linksData || PortfolioData.peek('links');
@@ -73,7 +110,23 @@ export default function Palette({ go, onClose }) {
         hint: '`',
         run: () => window.dispatchEvent(new CustomEvent('portfolio:terminal')),
       },
-      { id: 'theme', kind: 'action', label: 'toggle theme', hint: 't', run: toggleTheme },
+      {
+        id: 'theme',
+        kind: 'action',
+        label: 'switch light / dark',
+        more: 'toggle theme',
+        hint: 't',
+        run: toggleTheme,
+      },
+      {
+        id: 'colors',
+        kind: 'action',
+        label: 'change colors',
+        more: 'scheme theme',
+        hint: 'c',
+        // stays open, down to just the schemes
+        search: 'color palette ',
+      },
       ...(email
         ? [
             {
@@ -85,6 +138,17 @@ export default function Palette({ go, onClose }) {
             },
           ]
         : []),
+      ...PALETTES.map((name) => ({
+        id: `color-${name}`,
+        kind: 'color',
+        label: name.replace('-', ' '),
+        more: 'color scheme theme palette',
+        swatch: name,
+        run: () => {
+          kept.current = name;
+          setPalette(name);
+        },
+      })),
       {
         id: 'feed',
         kind: 'link',
@@ -100,22 +164,48 @@ export default function Palette({ go, onClose }) {
     ];
     return raw.map((item) => ({
       ...item,
-      search: `${item.kind} ${item.label} ${item.more || ''}`.toLowerCase(),
+      text: `${item.kind} ${item.label} ${item.more || ''}`.toLowerCase(),
     }));
   }, [go, posts, linksData, projectsData]);
 
-  const shown = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return items;
-    return items.filter((item) => words.every((word) => item.search.includes(word)));
-  }, [items, query]);
+  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
+  const shown = useMemo(
+    () => items.filter((item) => words.every((word) => item.text.includes(word))),
+    [items, words],
+  );
   const at = Math.min(active, shown.length - 1);
 
-  useEffect(() => {
-    listRef.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+  // One highlight slides between the rows; it is placed under the active one.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const row = list?.querySelector('.is-active');
+    if (!row) return;
+    list.style.setProperty('--cursor-y', `${row.offsetTop}px`);
+    list.style.setProperty('--cursor-h', `${row.offsetHeight}px`);
+    // The first row brings its group's heading along.
+    if (at === 0) list.scrollTop = 0;
+    else row.scrollIntoView({ block: 'nearest' });
   }, [at, shown]);
 
+  // The scheme under the highlight is tried on at once, and taken off again
+  // when the highlight or the palette leaves it without a pick.
+  const trying = state === 'open' ? shown[at]?.swatch : undefined;
+  useEffect(() => {
+    if (!trying) return undefined;
+    tryPalette(trying);
+    return () => tryPalette(kept.current);
+  }, [trying]);
+
+  const search = (text) => {
+    setQuery(text);
+    setActive(0);
+  };
   const run = (item) => {
+    if (item?.search) {
+      search(item.search);
+      inputRef.current?.focus();
+      return;
+    }
     onClose();
     item?.run();
   };
@@ -143,23 +233,21 @@ export default function Palette({ go, onClose }) {
   return (
     <div
       className="palette-backdrop"
+      data-state={state}
+      inert={state === 'closing'}
       onPointerDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div className="palette" role="dialog" aria-modal="true" aria-label="command palette">
         <label className="palette-field">
-          <span className="palette-sigil" aria-hidden="true">
-            &gt;
-          </span>
+          <Icon name="search" className="palette-sigil" />
           <input
+            ref={inputRef}
             autoFocus
             className="palette-input"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
+            onChange={(event) => search(event.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="go to a page, a post, or run a command"
+            placeholder="search pages, posts, colors..."
             aria-label="command"
             role="combobox"
             aria-expanded={shown.length > 0}
@@ -175,35 +263,65 @@ export default function Palette({ go, onClose }) {
             onClick={onClose}
             aria-label="close search"
           >
-            ×
+            <Icon name="x" />
           </button>
         </label>
         {shown.length ? (
           <ul className="palette-list" id="palette-list" role="listbox" ref={listRef}>
+            <li className="palette-cursor" role="presentation" aria-hidden="true" />
             {shown.map((item, i) => (
-              <li
-                key={item.id}
-                id={`palette-${item.id}`}
-                role="option"
-                aria-selected={i === at}
-                className={`palette-item${i === at ? ' is-active' : ''}`}
-                onPointerMove={(event) => {
-                  if (event.clientX === pointer.current.x && event.clientY === pointer.current.y)
-                    return;
-                  pointer.current = { x: event.clientX, y: event.clientY };
-                  setActive(i);
-                }}
-                onClick={() => run(item)}
-              >
-                <span className="palette-kind">{item.kind}</span>
-                <span className="palette-label">{item.label}</span>
-                {item.hint && <span className="palette-hint">{item.hint}</span>}
-              </li>
+              <React.Fragment key={item.id}>
+                {item.kind !== shown[i - 1]?.kind && (
+                  <li className="palette-group" role="presentation">
+                    {KINDS[item.kind][0]}
+                  </li>
+                )}
+                <li
+                  id={`palette-${item.id}`}
+                  role="option"
+                  aria-selected={i === at}
+                  className={`palette-item${i === at ? ' is-active' : ''}`}
+                  onPointerMove={(event) => {
+                    if (event.clientX === pointer.current.x && event.clientY === pointer.current.y)
+                      return;
+                    pointer.current = { x: event.clientX, y: event.clientY };
+                    setActive(i);
+                  }}
+                  onClick={() => run(item)}
+                >
+                  {item.swatch ? (
+                    <span className="palette-swatch" data-palette={item.swatch} />
+                  ) : (
+                    <Icon name={KINDS[item.kind][1]} />
+                  )}
+                  <span className="palette-label">{marked(item.label, words)}</span>
+                  {item.swatch === worn && <Icon name="check" className="palette-check" />}
+                  {item.hint && (
+                    <span className="palette-hint">
+                      {item.hint.split(' ').map((k) => (
+                        <kbd key={k}>{k}</kbd>
+                      ))}
+                    </span>
+                  )}
+                </li>
+              </React.Fragment>
             ))}
           </ul>
         ) : (
           <p className="palette-empty">nothing matches “{query}”.</p>
         )}
+        <div className="palette-foot" aria-hidden="true">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> move
+          </span>
+          <span>
+            <kbd>enter</kbd> run
+          </span>
+          <span className="palette-count">
+            {shown.length} result{shown.length === 1 ? '' : 's'}
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -3,12 +3,9 @@
   --x-bgHead: #000000;
   --x-panel: #16181c;
   --x-border: #2f3336;
-  --x-div: #16181c;
   --x-blue: #1d9bf0;
-  --x-blueH: #1a8cd8;
   --x-text: #e7e9ea;
   --x-muted: #71767b;
-  --x-faint: #6e767d;
   /* X ships the Chirp family; fall back to the same system stack it does. */
   --x-avatar: 112px;
   font-family:

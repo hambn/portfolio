@@ -15,6 +15,15 @@ const paths = [
   '/blog/welcome/index.html',
 ];
 
+// React tags the nodes it has taken over, which the prerendered HTML cannot
+// carry; image and provider requests need not be idle for that.
+const hydrated = (page) =>
+  page.waitForFunction(() =>
+    Object.keys(document.querySelector('.site-footer-build') || {}).some((key) =>
+      key.startsWith('__reactFiber'),
+    ),
+  );
+
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket('**/api/discord/socket', () => {});
   await page.routeWebSocket('wss://api.lanyard.rest/**', (socket) => socket.close());
@@ -53,9 +62,7 @@ for (const width of [390, 1280]) {
         window.originalMain = document.querySelector('main');
       });
       release();
-      // The prerender has no time. Its appearance signals that effects ran;
-      // unrelated image and provider requests need not be idle for hydration.
-      await expect(page.locator('.site-footer-clock')).toContainText('utc');
+      await hydrated(page);
       await expect(page.getByRole('button', { name: 'toggle theme' })).toBeVisible();
       await page.getByRole('button', { name: 'toggle theme' }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -85,7 +92,7 @@ test('navigation updates canonical, social metadata and structured data together
     /welcome\.png\?v=[a-f0-9]{8}$/,
   );
   await expect(markdown).toHaveAttribute('href', 'https://hgh.dev/blog/welcome.md');
-  await page.getByRole('button', { name: 'all posts' }).click();
+  await page.getByRole('link', { name: 'all posts' }).click();
   await expect(page).toHaveURL(/\/blog\/$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
@@ -128,7 +135,7 @@ test('posts arrive rendered: no parser or highlighter is downloaded', async ({ p
   await expect(page.locator('code.hljs')).toBeVisible();
   await expect(page.locator('.code-copy')).toBeAttached();
   await expect(page.locator('.table-wrap table')).toBeVisible();
-  await page.getByRole('button', { name: 'all posts' }).click();
+  await page.getByRole('link', { name: 'all posts' }).click();
   await page.locator('a.post-row-link[href$="/docker-multistage/"]').click();
   expect((await post).ok()).toBe(true);
   await expect(page.locator('.markdown-body code.hljs').first()).toBeVisible();
@@ -328,7 +335,7 @@ test('data saver suppresses speculation but not navigation', async ({ page }) =>
   const requests = [];
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await page.goto('/');
-  await expect(page.locator('.site-footer-clock')).toContainText('utc');
+  await hydrated(page);
   const link = page.locator('nav a[href="/blog/"]');
   await link.focus();
   await link.hover();

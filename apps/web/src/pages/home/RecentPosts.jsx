@@ -22,11 +22,12 @@ export default function RecentPosts({ posts }) {
         <span className="sr-only"> recent posts</span>
       </SectionHead>
       <ul className="recent-posts">
-        {posts.map(({ slug, title, date }) => (
+        {posts.map(({ slug, title, date, minutes }) => (
           <li key={slug}>
             <a href={routeHref(`blog/${slug}`)} onClick={followRoute(`blog/${slug}`)}>
               <time dateTime={date || undefined}>{String(date || '').slice(0, 10)}</time>
-              <span>{title}</span>
+              <span className="recent-title">{title}</span>
+              {minutes > 0 && <span className="recent-minutes">{minutes} min</span>}
             </a>
           </li>
         ))}

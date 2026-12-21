@@ -88,7 +88,9 @@ function page({
   if (home || path === 'resume') data.resume = resume;
   // Home lists the newest posts and cross-links skills that match blog tags.
   if (home) {
-    data.recentPosts = posts.slice(0, 3).map(({ slug, title, date }) => ({ slug, title, date }));
+    data.recentPosts = postIndex
+      .slice(0, 3)
+      .map(({ slug, title, date, minutes }) => ({ slug, title, date, minutes }));
     data.blogTags = blogTags;
   }
   if (path === 'projects') data.projects = projects;

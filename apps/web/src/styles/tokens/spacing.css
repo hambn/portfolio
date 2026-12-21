@@ -7,6 +7,10 @@
   /* ── Spacing ── */
   --space-2: 8px;
 
+  /* ── Page column ── home, blog, resume and links share one, so the left edge
+   * holds still from page to page. */
+  --page-width: 800px;
+
   /* ── Border radius ── */
   --radius-sm: 3px;
   --radius-md: 6px;
@@ -15,18 +19,20 @@
   --radius-full: 9999px;
 
   /* ── Frosted surfaces ── (fills and edges are in colors.css) */
-  --blur-glass: saturate(160%) blur(14px); /* @kind other */
+  --blur-glass: blur(14px); /* @kind other */
 
-  /* ── Motion ── */
+  /* ── Motion ──
+   * fast answers a press, base is hover and small state, slow is anything that
+   * travels. Things arrive on --ease-spring and leave on --ease-default, in
+   * less time than they came. */
   --ease-default: cubic-bezier(0.4, 0, 0.2, 1); /* @kind other */
-  --ease-out: cubic-bezier(0, 0, 0.2, 1); /* @kind other */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); /* @kind other */
-  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1); /* @kind other */
 
-  --duration-fast: 100ms; /* @kind other */
+  --duration-fast: 120ms; /* @kind other */
   --duration-base: 180ms; /* @kind other */
   --duration-slow: 320ms; /* @kind other */
 
+  --transition-fast: var(--duration-fast) var(--ease-default); /* @kind other */
   --transition-base: var(--duration-base) var(--ease-spring); /* @kind other */
   --transition-slow: var(--duration-slow) var(--ease-spring); /* @kind other */
 }

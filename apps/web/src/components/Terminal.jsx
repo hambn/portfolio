@@ -17,7 +17,7 @@ import {
 } from '../lib/terminalFs.js';
 import { EXTERNAL } from '../lib/external.js';
 import Icon from './Icon.jsx';
-import { toggleTheme } from './Nav.jsx';
+import { PALETTES, currentPalette, setPalette, toggleTheme } from '../lib/theme.js';
 import VimViewer from './VimViewer.jsx';
 
 const COMMANDS = [
@@ -81,7 +81,7 @@ const HELP_SECTIONS = [
     rows: [
       ['whoami / neofetch', 'bio or system & live status summary'],
       ['git log / stack / contact', 'timeline, tools, or copy email'],
-      ['theme [dark|light]', 'switch color theme'],
+      ['theme [dark|light|<scheme>]', 'switch the site colors'],
       ['clear / exit', 'clear screen (Ctrl+L) or close shell'],
     ],
   },
@@ -462,7 +462,7 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
         `cwd      ${activeCwd}`,
         `stack    ${resume.skills?.length || 0} tools (${(resume.skills || []).slice(0, 5).join(', ')}, …)`,
         `blogs    ${posts.length} published`,
-        `theme    ${theme}`,
+        `theme    ${theme} (${currentPalette()})`,
         `build    ${SHA || 'dev'}${BUILD_DATE ? ` (${BUILD_DATE})` : ''}`,
         ...(presence ? [`discord  ${presence}`] : []),
         `utc      ${new Date().toISOString().slice(11, 16)}`,
@@ -474,8 +474,16 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
     if (cmd === 'theme') {
       const current = document.documentElement.getAttribute('data-theme') || 'dark';
       const target = arg.toLowerCase();
-      if (target && target !== 'dark' && target !== 'light') {
-        push({ prompt: activeCwd, cmd: line, text: 'usage: theme [dark|light]', error: true });
+      if (PALETTES.includes(target)) {
+        setPalette(target);
+        push({ prompt: activeCwd, cmd: line, text: `scheme -> ${target}` });
+      } else if (target && target !== 'dark' && target !== 'light') {
+        push({
+          prompt: activeCwd,
+          cmd: line,
+          text: `usage: theme [dark|light]\n       theme [${PALETTES.join('|')}]`,
+          error: true,
+        });
       } else {
         if (!target || target !== current) toggleTheme();
         const next = target || (current === 'light' ? 'dark' : 'light');

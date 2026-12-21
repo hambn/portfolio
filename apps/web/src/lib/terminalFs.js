@@ -2,6 +2,7 @@
 // Pure JS (no JSX or browser APIs) so path resolution, `ls` flags, directory
 // item counts, tree rendering, and Tab autocomplete are cleanly unit-tested.
 import { buildLinkServices } from './linksDirectory.js';
+import { PALETTES } from './theme.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -610,7 +611,7 @@ export function completeInput(fs, cwd, rawInput, commands) {
 
   // Special subcommand completions
   if (cmd === 'theme') {
-    const opts = ['dark', 'light'].filter((o) => o.startsWith(argToken.toLowerCase()));
+    const opts = ['dark', 'light', ...PALETTES].filter((o) => o.startsWith(argToken.toLowerCase()));
     if (!opts.length) return { replacement: null, ghost: '', candidates: [] };
     return {
       replacement: `${lead}${opts[0]}`,

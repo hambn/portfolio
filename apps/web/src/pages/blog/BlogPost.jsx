@@ -41,6 +41,7 @@ async function drawDiagrams(root) {
   if (!blocks.length) return;
   const pass = {};
   latestPass.set(root, pass);
+  blocks.forEach(({ host }) => host.classList.add('is-drawing'));
   let mermaid;
   try {
     const [library, { default: purify }] = await Promise.all([
@@ -58,6 +59,7 @@ async function drawDiagrams(root) {
     mermaid = library.default;
   } catch (error) {
     console.warn('mermaid', error);
+    blocks.forEach(({ host }) => host.classList.remove('is-drawing'));
     return;
   }
   // Drawn in the site's own colours rather than one of Mermaid's stock
@@ -66,7 +68,7 @@ async function drawDiagrams(root) {
   const tokens = getComputedStyle(document.documentElement);
   const token = (name) => tokens.getPropertyValue(name).trim();
   const light = document.documentElement.getAttribute('data-theme') === 'light';
-  const panel = light ? '#f6f8fa' : token('--background-subtle');
+  const panel = token('--background-subtle');
   mermaid.initialize({
     startOnLoad: false,
     // Flat boxes with a plain border; the default look adds a grey drop
@@ -118,6 +120,7 @@ async function drawDiagrams(root) {
       console.warn('mermaid', error);
       // A failed render leaves its scratch element behind.
       document.getElementById(`d${id}`)?.remove();
+      host.classList.remove('is-drawing');
     }
   }
 }
@@ -219,7 +222,7 @@ function PostStep({ post, hotkey, newer = false }) {
   );
 }
 
-export default function PostView({ post, older, newer, onBack }) {
+export default function PostView({ post, older, newer }) {
   const ref = useRef(null);
   const [html, setHtml] = useState(() => PortfolioData.peekPost(post.slug));
   const [activeId, setActiveId] = useState('');
@@ -293,13 +296,25 @@ export default function PostView({ post, older, newer, onBack }) {
     if (hasDiagrams) {
       drawDiagrams(root);
       themed = new MutationObserver(() => drawDiagrams(root));
-      themed.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+      themed.observe(document.documentElement, {
+        attributeFilter: ['data-theme', 'data-palette'],
+      });
     }
     return () => {
       spy?.disconnect();
       themed?.disconnect();
     };
   }, [html, headings]);
+
+  // The rail's marker follows the heading being read.
+  const railRef = useRef(null);
+  useEffect(() => {
+    const link = railRef.current?.querySelector('.is-active');
+    if (!link) return;
+    const list = link.closest('ol');
+    list.style.setProperty('--at', `${link.offsetTop}px`);
+    list.style.setProperty('--tall', `${link.offsetHeight}px`);
+  }, [activeId, headings]);
 
   const showToc = headings.length >= 2;
   const tocList = showToc && (
@@ -321,38 +336,43 @@ export default function PostView({ post, older, newer, onBack }) {
   return (
     <main className="blog-page">
       <div className="blog-progress" aria-hidden="true" />
-      <button type="button" className="blog-back" onClick={onBack}>
+      <a className="blog-back" href={routeHref('blog')} onClick={followRoute('blog')}>
         <Icon name="arrow-left" className="icon-nudge is-back" />
         all posts
-      </button>
+      </a>
 
-      <p className="post-date">
-        <time dateTime={post.date || undefined}>{fmtDate(post.date)}</time>
-        {post.updated && (
-          <span className="post-read">
-            updated <time dateTime={post.updated}>{fmtDate(post.updated)}</time>
-          </span>
-        )}
-        <span className="post-read">{post.minutes} min read</span>
-      </p>
-      <h1 className="post-title">{post.title}</h1>
-      {post.tags.length > 0 && (
-        <div className="post-tags post-header-tags">
-          {post.tags.map((t) => (
-            <ClickableTag key={t} onClick={() => goToTag(t)}>
-              {t}
-            </ClickableTag>
-          ))}
+      <header className="post-header">
+        <h1 className="post-title">{post.title}</h1>
+        <div className="post-facts">
+          <time dateTime={post.date || undefined}>{fmtDate(post.date)}</time>
+          {post.updated && (
+            <span>
+              updated <time dateTime={post.updated}>{fmtDate(post.updated)}</time>
+            </span>
+          )}
+          <span>{post.minutes} min read</span>
+          {post.tags.length > 0 && (
+            <div className="post-tags">
+              {post.tags.map((t) => (
+                <ClickableTag key={t} onClick={() => goToTag(t)}>
+                  {t}
+                </ClickableTag>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </header>
 
       {showToc && (
         <React.Fragment>
           <details className="post-toc-inline">
-            <summary>on this page</summary>
+            <summary>
+              on this page
+              <Icon name="arrow-right" />
+            </summary>
             {tocList}
           </details>
-          <aside className="post-toc-rail" aria-label="table of contents">
+          <aside ref={railRef} className="post-toc-rail" aria-label="table of contents">
             <p className="post-toc-heading">on this page</p>
             {tocList}
           </aside>

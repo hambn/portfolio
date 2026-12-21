@@ -190,7 +190,7 @@ export default function Links({ route }) {
   if (error)
     return (
       <main className="links-page">
-        <h1 className="links-title">links</h1>
+        <h1 className="page-title">links</h1>
         <ErrorState message="failed to load links." onRetry={retry} />
       </main>
     );
@@ -198,8 +198,8 @@ export default function Links({ route }) {
   if (!config)
     return (
       <main className="links-page">
-        <h1 className="links-title">links</h1>
-        <p className="links-sub">loading...</p>
+        <h1 className="page-title">links</h1>
+        <p className="page-sub">loading...</p>
       </main>
     );
 
@@ -210,8 +210,8 @@ export default function Links({ route }) {
       <div className="links-head">
         <div className="links-head-top">
           <div>
-            <h1 className="links-title">links</h1>
-            <p className="links-sub">find me around the web</p>
+            <h1 className="page-title">links</h1>
+            <p className="page-sub">find me around the web</p>
           </div>
           {liveStatus && (
             <button

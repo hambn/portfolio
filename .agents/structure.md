@@ -115,18 +115,26 @@ src/
 │  │                    are kept in localStorage for their own max-age and
 │  │                    shared between preloads and components
 │  ├─ storage.js        safe localStorage get/set (never throws)
+│  ├─ theme.js          light/dark and the colour scheme: PALETTES, setPalette(),
+│  │                    useTheme() for anything drawn from the colours
+│  ├─ ago.js            "3h ago" from an ISO date
 │  ├─ cardState.js      shared collapsed-card store (useSyncExternalStore)
 │  ├─ external.js       EXTERNAL — the target/rel props every off-site link spreads
 │  └─ languages.js      GitHub linguist colours (projects + GitHub card)
 ├─ assets/fonts/        the two JetBrains Mono files + their licence
 ├─ hooks/               useMediaQuery, useCollapsed, useCopy, usePolledJSON,
 │                       useCardSource (API first, provider as fallback),
-│                       useContent (one piece of content: data, error, retry)
+│                       useContent (one piece of content: data, error, retry),
+│                       usePresence (keeps a popover mounted while it closes),
+│                       useDismiss (Escape or a press outside), useFlip (a
+│                       filtered or sorted list slides into its new order)
 ├─ components/
 │  ├─ Shell.jsx         page frame: skip link + Nav + #content
-│  ├─ Nav.jsx           top nav + theme toggle (styles in core.css)
-│  ├─ Keys.jsx          keyboard shortcuts (g h/p/b/l/r, j/k, /, [ ], t, ?) + their footer panel
-│  ├─ Palette.jsx       command palette (ctrl/cmd+k or :), lazy-loaded with palette.css
+│  ├─ Nav.jsx           top nav, search button + theme toggle (core.css)
+│  ├─ Keys.jsx          keyboard shortcuts (g h/p/b/l/r, j/k, /, [ ], t, c, ?) + their footer panel
+│  ├─ Footer.jsx        build commit, the shell and Keys buttons
+│  ├─ Palette.jsx       command palette (ctrl/cmd+k or :), lazy-loaded with palette.css;
+│  │                    also where a colour scheme is picked (tried on live)
 │  ├─ NotFound.jsx      the view for a URL with no page or post behind it
 │  ├─ SearchField.jsx   the blog and projects search box (+ search-field.css)
 │  ├─ ErrorState.jsx    shared load-failure message + retry button
@@ -137,21 +145,22 @@ src/
 │  ├─ home/             Home.jsx + Intro, Timeline/GitLog/GitRow (git-graph
 │  │                    timeline; git-graph.js lays it out, BranchCard.jsx is
 │  │                    the branch hover card), RecentPosts (newest three
-│  │                    posts), Stack, SectionHead,
-│  │                    FooterLinks, home.css
+│  │                    posts), Stack, SectionHead, home.css
 │  ├─ projects/         Projects.jsx (featured cards from content, then one
 │  │                    /projects request for every host) + projects.css;
 │  │                    directProjects.js lists the hosts from the browser
 │  │                    when the API is unreachable
-│  ├─ resume/           Resume.jsx + resume.css (screen + @media print)
+│  ├─ resume/           Resume.jsx + resume.css (separate screen and one-page
+│  │                    print layouts)
 │  ├─ blog/
 │  │  ├─ Blog.jsx       container: list ↔ post routing
-│  │  ├─ BlogList.jsx   search + tag filter + pagination
+│  │  ├─ BlogList.jsx   search + filter menu (order, year, tags) + pagination
 │  │  ├─ BlogPost.jsx   shows the build's rendered post; draws diagrams
 │  │  ├─ blog-ui.jsx    fmtDate, ClickableTag, tag-nav helpers
 │  │  ├─ blog.css       page frame + list
 │  │  ├─ post.css       what surrounds a post: header, tags, prev/next
-│  │  └─ markdown.css   the rendered post body and its syntax colours
+│  │  ├─ markdown.css   the rendered post body
+│  │  └─ syntax.css     its code colours, one set per colour scheme
 │  └─ links/
 │     ├─ Links.jsx      composes the cards; reads links.json
 │     ├─ JumpBar.jsx    the chip per card that jumps to it and opens/collapses it
@@ -170,7 +179,8 @@ src/
    ├─ index.css         imports fonts.css + tokens/ + core.css
    ├─ fonts.css         JetBrains Mono @font-face: upright, italic, fallback
    ├─ core.css          shared base styles — critical path on every route
-   └─ tokens/           colors.css, typography.css, spacing.css
+   └─ tokens/           colors.css, palettes.css (the other colour schemes),
+                            typography.css, spacing.css
 ```
 
 Paths in the conventions below are relative to `apps/web/` unless they start
@@ -206,11 +216,21 @@ with `apps/`, `packages/` or `content/`.
   styles are kept for values computed at runtime (graph geometry, colours).
 - **Navigation never waits on an animation.** `App.jsx` swaps the route in the
   frame after the click and the new page fades in with CSS (`page-in` in
-  `core.css`, opacity only, 140ms). Do not wrap a route change in a view
+  `core.css`, opacity only, 180ms). Do not wrap a route change in a view
   transition: it holds the swap and blocks input for its whole length. Only
   the theme flip uses one (`lib/transition.js`).
 - **Hover is for pointers.** Put `:hover` styles on things that stay on screen
   inside `@media (hover: hover)`, so a tap on a phone does not leave them lit.
+- **Colours come from tokens, in every scheme.** `<html data-theme>` is light or
+  dark and `<html data-palette>` one of the schemes in `tokens/palettes.css`; the
+  pre-paint script in `index.html` sets both. A new scheme states the same
+  fourteen colours for each mode, is added to `PALETTES` in `lib/theme.js`, and
+  gets syntax colours in `pages/blog/syntax.css`. Text must clear 4.5:1. A colour written directly in a rule will be wrong in the other schemes.
+- **One page frame.** Pages are `--page-width` wide with a 24px gutter (16px at
+  639px and below) and open with `.page-head` / `.page-title` / `.page-sub`.
+- **Live data keeps its place.** Anything filled in after load (the
+  featured cards' topics and dates) has its height reserved in the prerendered page, so
+  nothing below moves.
 - **In-app links are real `<a href>`s.** Use `routeHref(page)` for the href and
   `followRoute(page)` for the click handler (`src/lib/router.js`): a plain click
   routes in place, a modified or middle click opens a new tab as usual.

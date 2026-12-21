@@ -1,5 +1,5 @@
 // Home.jsx — landing page; each section lives in its own file beside this one.
-// Data: contents/home/profile.json, contents/home/resume.json, contents/links/links.json,
+// Data: contents/home/profile.json, contents/home/resume.json,
 // and the newest posts from the blog index.
 import './home.css';
 import React, { useEffect, useState } from 'react';

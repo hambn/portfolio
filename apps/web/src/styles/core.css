@@ -118,15 +118,16 @@ li {
 
 /* ── Selection ── */
 ::selection {
-  background: var(--primary-subtle);
+  background: color-mix(in srgb, var(--primary) 30%, transparent);
   color: var(--foreground);
 }
 
-/* ── Skip link ── */
+/* ── Skip link ── parked above the page, slides down when it is tabbed to */
 .skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0;
+  position: fixed;
+  left: 10px;
+  top: 10px;
+  transform: translateY(-64px);
   z-index: 100;
   background: var(--background);
   color: var(--foreground);
@@ -134,10 +135,81 @@ li {
   border-radius: var(--radius-md);
   padding: 8px 14px;
   font-size: var(--text-sm);
+  transition: transform var(--transition-base);
 }
 .skip-link:focus {
-  left: 8px;
-  top: 8px;
+  transform: none;
+  /* only while shown: from above the page it would still darken the corner */
+  box-shadow: var(--shadow-pop);
+}
+
+/* ── Popovers ──
+ * The one surface every menu and panel uses. It grows out of the control that
+ * opened it (--pop-from) and leaves faster than it came; hooks/usePresence.js
+ * keeps it mounted, as data-state="closing", while it does. */
+.pop {
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  box-shadow: var(--shadow-pop), var(--glass-edge);
+  transform-origin: var(--pop-from, top left);
+  animation: pop-in var(--transition-base);
+}
+.pop[data-state='closing'] {
+  pointer-events: none;
+  animation: pop-out var(--transition-fast) forwards;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* ── Page heading ── the title block of every page below home */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+}
+.page-title {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.page-sub {
+  margin-top: 6px;
+  max-width: 72ch;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--foreground-subtle);
+  word-spacing: var(--word-prose);
+}
+
+/* A terminal's block cursor. */
+.caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.1em;
+  margin-left: 0.25em;
+  vertical-align: -0.2em;
+  background: var(--primary);
+  animation: caret-blink 1.1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 /* Programmatic focus target for client-side navigation — no visible outline. */
@@ -152,7 +224,7 @@ html[data-transition='theme']::view-transition-old(root) {
 }
 html[data-transition='theme']::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation: theme-reveal 340ms var(--ease-spring);
+  animation: theme-reveal 420ms var(--ease-spring);
 }
 @keyframes theme-reveal {
   from {
@@ -222,6 +294,21 @@ html.theme-switching *::after {
   align-items: center;
   justify-content: center;
 }
+/* At the very top there is nothing under the bar, so it has no edge; the glass
+ * and the hairline come in over the first scrolled pixels. */
+@supports (animation-timeline: scroll()) {
+  .site-nav:not([data-island]) {
+    animation: nav-settle linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 48px;
+  }
+  @keyframes nav-settle {
+    from {
+      background-color: transparent;
+      border-bottom-color: transparent;
+    }
+  }
+}
 /* A page that docks a bar into the nav (links) sets data-island and draws one
  * shape for both: the glass moves to .nav-surface, clipped to that shape, and
  * the edge to .nav-edge, so the nav and the bar are a single surface. */
@@ -273,8 +360,7 @@ html.theme-switching *::after {
   border-radius: var(--radius-md);
   transition:
     color var(--transition-base),
-    background-color var(--transition-base),
-    transform 140ms var(--ease-spring);
+    opacity var(--transition-base);
 }
 /* Hover is for pointers only: on a touch screen it sticks to the last link
  * tapped and reads as a second, grey "selected" state. */
@@ -282,15 +368,12 @@ html.theme-switching *::after {
   .nav-brand:hover,
   .nav-item:hover {
     color: var(--foreground);
-    background: color-mix(in srgb, var(--foreground) 6%, transparent);
   }
 }
 /* Pressed: the link answers the finger before the page has changed. */
 .nav-brand:active,
 .nav-item:active {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-  transform: scale(0.96);
+  opacity: 0.6;
 }
 .nav-brand {
   display: inline-flex;
@@ -299,13 +382,10 @@ html.theme-switching *::after {
   font-weight: 600;
   color: var(--foreground-muted);
 }
-.nav-brand[aria-current='page'] {
-  font-weight: 700;
-  color: var(--foreground);
-}
 .nav-brand-sigil {
   color: var(--foreground-faint);
   font-weight: 400;
+  transition: color var(--transition-base);
 }
 .nav-brand[aria-current='page'] .nav-brand-path {
   color: var(--primary);
@@ -314,10 +394,10 @@ html.theme-switching *::after {
   color: var(--foreground-muted);
   font-weight: 500;
 }
-/* Weight and colour mark the open page. The size stays put: this is a
- * monospace face, so the centred group keeps its width from page to page. */
+/* Colour alone marks the open page: its name comes forward and its `~/` turns
+ * blue. No fill and no weight change, so nothing jumps between pages. */
+.nav-brand[aria-current='page'],
 .nav-item[aria-current='page'] {
-  font-weight: 700;
   color: var(--foreground);
 }
 .nav-item-sigil {
@@ -357,7 +437,7 @@ html.theme-switching *::after {
     color var(--transition-base),
     background-color var(--transition-base),
     border-color var(--transition-base),
-    transform 140ms var(--ease-spring);
+    transform var(--transition-fast);
 }
 .nav-palette {
   font-size: 15px;
@@ -385,7 +465,7 @@ html.theme-switching *::after {
 .theme-light-icon,
 [data-theme='light'] .theme-dark-icon {
   opacity: 0;
-  transform: rotate(-90deg) scale(0.6);
+  transform: rotate(-90deg) scale(0.5);
 }
 [data-theme='light'] .theme-light-icon {
   opacity: 1;
@@ -407,10 +487,10 @@ html.theme-switching *::after {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 20px;
   border-top: 1px solid var(--hairline);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--foreground-subtle);
 }
 .site-footer-build {
@@ -428,19 +508,18 @@ html.theme-switching *::after {
   font-size: 14px;
   color: var(--success);
 }
-/* Right-hand end of the status line: the UTC clock, then the keys hint. */
+/* Right-hand end of the status line: the shell and the keys hint. */
 .site-footer-side {
   display: flex;
   align-items: center;
   gap: 18px;
 }
-.site-footer-clock {
-  font-variant-numeric: tabular-nums;
-}
-.site-footer-shell {
+.site-footer-shell,
+.keys-hint {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  min-height: 28px;
   padding: 0;
   border: 0;
   background: none;
@@ -453,36 +532,17 @@ html.theme-switching *::after {
   font-size: 13px;
   color: var(--primary);
 }
+.keys-hint[aria-expanded='true'] {
+  color: var(--foreground);
+}
 @media (hover: hover) {
-  .site-footer-shell:hover {
+  .site-footer-shell:hover,
+  .keys-hint:hover {
     color: var(--foreground);
   }
 }
 /* Keyboard shortcuts (components/Keys.jsx): a hint in the status line and the
  * panel it opens. Hidden where there is no keyboard to use them with. */
-.keys {
-  position: relative;
-}
-.keys-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: color var(--transition-base);
-}
-.keys-hint[aria-expanded='true'] {
-  color: var(--foreground);
-}
-@media (hover: hover) {
-  .keys-hint:hover {
-    color: var(--foreground);
-  }
-}
 .keys kbd {
   min-width: 18px;
   padding: 0 5px;
@@ -494,26 +554,17 @@ html.theme-switching *::after {
   text-align: center;
 }
 .keys-panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
+  --pop-from: bottom right;
+  /* on the window, just clear of the footer: a shortcut opens it from
+     anywhere on the page, not only where the footer is in view */
+  position: fixed;
+  right: 20px;
+  bottom: 50px;
   z-index: 60;
-  padding: 12px 14px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-lg);
-  background: var(--background-subtle);
-  box-shadow: 0 14px 34px var(--overlay);
   font-size: var(--text-xs);
   color: var(--foreground-muted);
   white-space: nowrap;
-  transform-origin: bottom right;
-  animation: keys-panel-in 160ms var(--ease-out);
-}
-@keyframes keys-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
+  padding: 12px 14px;
 }
 .keys-panel dl {
   display: grid;
@@ -548,7 +599,10 @@ html.theme-switching *::after {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 35%, var(--border));
+  border-radius: var(--radius-md);
 }
 .error-state-message {
   color: var(--destructive);
@@ -559,12 +613,12 @@ html.theme-switching *::after {
   font-size: var(--text-xs);
   padding: 4px 10px;
   border-radius: var(--radius-sm);
-  background: var(--background-muted);
+  background: none;
   color: var(--foreground-muted);
   border: 1px solid var(--border);
   transition:
-    color 150ms,
-    border-color 150ms;
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 @media (hover: hover) {
   .error-state-retry:hover {
@@ -575,7 +629,7 @@ html.theme-switching *::after {
 /* A URL with nothing behind it (components/NotFound.jsx): the shell session
  * that says so, and the way back. */
 .not-found {
-  max-width: 760px;
+  max-width: var(--page-width);
   margin: auto;
   padding: 88px 24px;
   font-size: var(--text-sm);
@@ -609,10 +663,15 @@ html.theme-switching *::after {
     color: var(--foreground);
   }
 }
+/* A route's code still on its way. It stays blank for the first moments, so a
+ * quick load goes straight from page to page without a flash of this. */
 .page-loading {
-  max-width: 760px;
-  margin: auto;
-  padding: 88px 24px;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 104px 24px;
+  font-size: var(--text-sm);
+  color: var(--foreground-subtle);
+  animation: page-in var(--duration-base) 220ms both;
 }
 @media (max-width: 639px) {
   .site-nav {
@@ -633,6 +692,12 @@ html.theme-switching *::after {
   .site-footer {
     padding: 0 14px;
     gap: 10px;
+  }
+  .keys-panel {
+    right: 14px;
+  }
+  .not-found {
+    padding: 80px 16px;
   }
 }
 /* Drop decorative path segments before the controls can leave the screen. */
@@ -656,6 +721,9 @@ html.theme-switching *::after {
   .site-nav .nav-brand,
   .site-nav .nav-item {
     padding-inline: 4px;
+  }
+  .site-footer-side {
+    gap: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

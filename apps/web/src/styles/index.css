@@ -2,6 +2,7 @@
 /* Import order: fonts → colors → typography → spacing → components */
 @import './fonts.css';
 @import './tokens/colors.css';
+@import './tokens/palettes.css';
 @import './tokens/typography.css';
 @import './tokens/spacing.css';
 @import './core.css';

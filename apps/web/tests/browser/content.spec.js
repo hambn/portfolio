@@ -183,13 +183,20 @@ test('rendered provider content and presence use only the configured host', asyn
     'aria-label',
     '7 contributions in the last year',
   );
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect
-    .poll(() => requested.some((path) => path.startsWith('/api/media/spotify/')))
-    .toBe(true);
-  await expect
-    .poll(() => requested.some((path) => path.startsWith('/api/linkedin/avatar')))
-    .toBe(true);
+  // Artwork loads as its card comes near the screen. Cards above settle to their
+  // real height while the page scrolls and can push this one away again, so each
+  // try scrolls back to it.
+  const loadsInView = (card, prefix) =>
+    expect
+      .poll(async () => {
+        await page
+          .locator(card)
+          .evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
+        return requested.some((path) => path.startsWith(prefix));
+      })
+      .toBe(true);
+  await loadsInView('#card-li', '/api/linkedin/avatar');
+  await loadsInView('#card-sp', '/api/media/spotify/');
   await expect
     .poll(() => requested.some((path) => path.startsWith('/api/media/discord/')))
     .toBe(true);

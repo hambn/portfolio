@@ -3,18 +3,13 @@
 .gh-card {
   --gh-bg: #0d1117;
   --gh-bg-head: #151b23;
-  --gh-bg-inset: #010409;
   --gh-border: #3d444d;
   --gh-border-muted: #3d444db3;
   --gh-text: #f0f6fc;
   --gh-muted: #9198a1;
   --gh-accent: #4493f8;
-  --gh-success: #3fb950;
-  --gh-done: #ab7df8;
-  --gh-danger: #f85149;
   --gh-btn: #212830;
   --gh-btn-hover: #262c36;
-  --gh-shadow: 0 0 0 1px #3d444d, 0 6px 12px -3px #01040966;
   --cg-level-0: #151b23;
   --cg-level-1: #033a16;
   --cg-level-2: #196c2e;
@@ -38,18 +33,13 @@
 [data-theme='light'] .gh-card {
   --gh-bg: #ffffff;
   --gh-bg-head: #f6f8fa;
-  --gh-bg-inset: #f6f8fa;
   --gh-border: #d1d9e0;
   --gh-border-muted: #d1d9e0b3;
   --gh-text: #1f2328;
   --gh-muted: #59636e;
   --gh-accent: #0969da;
-  --gh-success: #1a7f37;
-  --gh-done: #8250df;
-  --gh-danger: #d1242f;
   --gh-btn: #f6f8fa;
   --gh-btn-hover: #eff2f5;
-  --gh-shadow: 0 0 0 1px #d1d9e0, 0 6px 12px -3px #25292e0a;
   --cg-level-0: #eff2f5;
   --cg-level-1: #aceebb;
   --cg-level-2: #4ac26b;

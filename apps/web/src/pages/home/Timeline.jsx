@@ -17,7 +17,7 @@ export default function Timeline({ resume }) {
 
   return (
     <div className="home-section">
-      <SectionHead command="history --graph" action={fullResume} gap="18px">
+      <SectionHead command="history --graph" action={fullResume}>
         <span className="sr-only"> work &amp; education</span>
       </SectionHead>
       <GitLog branches={resume.branches} born={resume.born} />

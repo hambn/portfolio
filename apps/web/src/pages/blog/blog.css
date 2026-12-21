@@ -1,32 +1,17 @@
-/* blog.css — the blog's page frame and its list: search row, tag filter, rows,
+/* blog.css — the blog's page frame and its list: search row, filter menu, rows,
  * pagination. */
 
 .blog-page {
   position: relative;
-  max-width: 880px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: clamp(72px, 10vw, 88px) clamp(18px, 5vw, 24px) 80px;
+  padding: 88px 24px 80px;
 }
 .blog-status {
   color: var(--foreground-muted);
   font-size: var(--text-sm);
 }
 
-.blog-head {
-  margin-bottom: 24px;
-}
-.blog-head-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 4px;
-}
-.blog-title {
-  font-size: 1.375rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
 .blog-feed {
   display: inline-flex;
   align-items: center;
@@ -43,19 +28,11 @@
 .blog-feed > .icon {
   font-size: 11px;
 }
-.blog-subtitle {
-  color: var(--foreground-subtle);
-  font-size: 13px;
-}
-
 /* search + tag filter row */
 .blog-toolbar {
   display: flex;
   gap: 8px;
-  margin-bottom: 14px;
-}
-.blog-toolbar.is-filtered {
-  margin-bottom: 10px;
+  margin: 32px 0 12px;
 }
 .blog-mark {
   background: var(--primary-subtle);
@@ -109,28 +86,28 @@
   color: var(--primary);
 }
 .blog-filter-menu {
+  --pop-from: top right;
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
   z-index: 50;
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--blur-glass);
-  backdrop-filter: var(--blur-glass);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-xl);
-  padding: 12px;
-  width: 272px;
-  box-shadow:
-    var(--glass-edge),
-    0 14px 34px var(--overlay);
-  transform-origin: top right;
-  animation: blog-menu-in 140ms var(--ease-out);
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px;
 }
-@keyframes blog-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
+.blog-filter-group {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.blog-filter-group + .blog-filter-group {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.blog-filter-label {
+  font-size: var(--text-xs);
+  color: var(--foreground-subtle);
 }
 .blog-filter-options {
   display: flex;
@@ -148,17 +125,13 @@
   font-size: var(--text-xs);
   padding: 3px 9px;
   border-radius: var(--radius-md);
-  background: var(--hairline);
+  background: none;
   color: var(--foreground-muted);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   transition:
-    color var(--transition-base),
-    background-color var(--transition-base),
-    border-color var(--transition-base),
-    transform 140ms var(--ease-spring);
-}
-.blog-chip:active:not(:disabled) {
-  transform: scale(0.96);
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 @media (hover: hover) {
   .blog-chip:hover:not(:disabled, .is-on) {
@@ -176,11 +149,15 @@
   border-color: var(--primary-ring);
 }
 .blog-filter-clear {
-  margin-top: 10px;
-  width: 100%;
-  padding: 5px;
+  display: block;
+  margin: 12px 0 0 auto;
+  padding: 0;
+  border: 0;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--primary-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
 }
 .blog-active-tags {
   display: flex;
@@ -212,43 +189,39 @@
   padding: 24px 0;
 }
 
-/* Post list rows: a stretched link keeps the whole row clickable, and the tag
-   chips sit above it instead of being nested inside an interactive element. */
-.post-list {
-  display: flex;
-  flex-direction: column;
+@media (max-width: 639px) {
+  .blog-page {
+    padding: 76px 16px 64px;
+  }
 }
-/* Each row has a box that only shows itself under the pointer. It is a
-   pseudo-element so it can reach past the text column and round its corners
-   while the rule under the row stays straight. */
+
+/* A stretched link keeps the whole row clickable, and the tag chips sit above
+   it instead of being nested inside an interactive element. */
 .post-row {
   position: relative;
   isolation: isolate;
   border-bottom: 1px solid var(--hairline);
-  padding: 15px 0;
+  padding: 14px 0 16px;
 }
+/* Shows itself under the pointer only. A pseudo-element, so it can reach past
+   the text column while the rule under the row stays straight. */
 .post-row::before {
   content: '';
   position: absolute;
-  inset: 4px -12px;
+  inset: 0 -12px;
   z-index: -1;
-  border-radius: var(--radius-lg);
-  background: var(--glass);
+  border-radius: var(--radius-md);
+  background: var(--background-subtle);
   opacity: 0;
-  transform: scale(0.99);
-  transition:
-    opacity var(--transition-base),
-    transform 220ms var(--ease-spring);
+  transition: opacity var(--transition-fast);
   pointer-events: none;
 }
 .post-row:focus-within::before {
   opacity: 1;
-  transform: scale(1);
 }
 @media (hover: hover) {
   .post-row:hover::before {
     opacity: 1;
-    transform: scale(1);
   }
 }
 .post-row-link {
@@ -296,9 +269,10 @@
   color: var(--foreground-faint);
 }
 .post-row-desc {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--foreground-muted);
   line-height: 1.6;
+  word-spacing: var(--word-prose);
 }
 .post-tags {
   display: flex;
@@ -343,27 +317,21 @@
 .blog-tag {
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: var(--text-xs);
+  background: none;
   color: var(--foreground-subtle);
-  border-radius: 4px;
-  padding: 2px 7px;
-  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 1px 7px;
+  border: 1px solid var(--border);
   white-space: nowrap;
   transition:
-    color var(--transition-base),
-    background-color var(--transition-base),
-    border-color var(--transition-base),
-    transform 140ms var(--ease-spring);
-}
-.blog-tag:active {
-  transform: scale(0.95);
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 @media (hover: hover) {
   .blog-tag:hover {
-    background: var(--primary-subtle);
-    color: var(--primary-text);
-    border-color: var(--primary-ring);
+    color: var(--foreground);
+    border-color: var(--border-strong);
   }
 }
 /* A tag is a button: under a finger it needs more than 23px of height. */

@@ -21,7 +21,9 @@ export default function NotFound({ route }) {
         </span>
         {'\n'}
         <span className="not-found-sigil">$</span> echo $?{'\n'}
-        404
+        404{'\n'}
+        <span className="not-found-sigil">$</span>
+        <span className="caret" />
       </pre>
       <a href={routeHref(back)} onClick={followRoute(back)} className="not-found-back">
         <span className="not-found-sigil">$</span> cd ~/{post ? 'blog' : ''}

@@ -164,7 +164,11 @@ export default function GitLog({ branches, born }) {
           aria-hidden="true"
         >
           {/* the life line — today at the top, the birth commit at the bottom */}
-          <path d={`M ${LANE_X0} 0 L ${LANE_X0} ${rootY}`} className="git-lane is-life" />
+          <path
+            d={`M ${LANE_X0} 0 L ${LANE_X0} ${rootY}`}
+            className="git-lane is-life"
+            pathLength="1"
+          />
           <circle cx={LANE_X0} cy={ys[0]} r="4.5" className="git-dot is-life is-hollow" />
           <circle cx={LANE_X0} cy={rootY} r="4.5" className="git-dot is-life" />
 
@@ -179,7 +183,7 @@ export default function GitLog({ branches, born }) {
                 key={lane.id}
                 className={`${lane.tone}${active ? ' is-active' : ''}${dim ? ' is-dim' : ''}`}
               >
-                <path d={lanePath(lane, ys, lw)} className="git-lane" />
+                <path d={lanePath(lane, ys, lw)} className="git-lane" pathLength="1" />
                 {/* merge commit — it belongs to the life line it merges into */}
                 {!open && <circle cx={LANE_X0} cy={ys[lane.topIdx]} r="3.5" className="git-dot" />}
                 {open && <circle cx={x} cy={ys[0]} r="4.5" className="git-dot is-hollow" />}

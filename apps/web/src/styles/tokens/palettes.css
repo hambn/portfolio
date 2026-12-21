@@ -1,0 +1,212 @@
+/* hambn Design System — Colour schemes
+ *
+ * The terminal colour schemes a visitor can pick instead of the default zinc
+ * and blue (components/ThemeMenu.jsx, the command palette, or `theme gruvbox`
+ * in the shell). <html data-palette> names one, <html data-theme> still says
+ * light or dark, and the pre-paint script in index.html sets both.
+ *
+ * Every scheme states the same fourteen colours; glass, rings and tints follow
+ * from them in colors.css. The hues are each scheme's own, with a few stepped
+ * so that text and solid buttons clear 4.5:1 on both backgrounds. */
+[data-palette='gruvbox'] {
+  --background: #1d2021;
+  --background-subtle: #282828;
+  --background-muted: #3c3836;
+  --foreground: #ebdbb2;
+  --foreground-muted: #d5c4a1;
+  --foreground-subtle: #a89984;
+  --foreground-faint: #7c6f64;
+  --border: #3c3836;
+  --border-strong: #504945;
+  --primary: #fabd2f;
+  --primary-text: #fabd2f;
+  --primary-solid: #fabd2f;
+  --primary-hover: #d79921;
+  --primary-foreground: #1d2021;
+}
+[data-palette='gruvbox'][data-theme='light'] {
+  --background: #f9f5d7;
+  --background-subtle: #f2e9c4;
+  --background-muted: #ebdbb2;
+  --foreground: #282828;
+  --foreground-muted: #504945;
+  --foreground-subtle: #665c54;
+  --foreground-faint: #a89984;
+  --border: #ddcfa4;
+  --border-strong: #bdae93;
+  --primary: #935600;
+  --primary-text: #8a5000;
+  --primary-solid: #8a5000;
+  --primary-hover: #703f00;
+  --primary-foreground: #ffffff;
+}
+[data-palette='everforest'] {
+  --background: #232a2e;
+  --background-subtle: #2d353b;
+  --background-muted: #3d484d;
+  --foreground: #d3c6aa;
+  --foreground-muted: #c0b79f;
+  --foreground-subtle: #9da9a0;
+  --foreground-faint: #5f6d67;
+  --border: #3d484d;
+  --border-strong: #56635f;
+  --primary: #a7c080;
+  --primary-text: #a7c080;
+  --primary-solid: #a7c080;
+  --primary-hover: #8da869;
+  --primary-foreground: #232a2e;
+}
+[data-palette='everforest'][data-theme='light'] {
+  --background: #fffbef;
+  --background-subtle: #f5f1df;
+  --background-muted: #ebe7d3;
+  --foreground: #3a464c;
+  --foreground-muted: #4f5b62;
+  --foreground-subtle: #5e6a70;
+  --foreground-faint: #a6b0a0;
+  --border: #e2ddc8;
+  --border-strong: #cbc6b1;
+  --primary: #5c7000;
+  --primary-text: #516300;
+  --primary-solid: #516300;
+  --primary-hover: #3f4e00;
+  --primary-foreground: #ffffff;
+}
+[data-palette='nord'] {
+  --background: #242933;
+  --background-subtle: #2e3440;
+  --background-muted: #3b4252;
+  --foreground: #eceff4;
+  --foreground-muted: #d8dee9;
+  --foreground-subtle: #a9b4c8;
+  --foreground-faint: #616e88;
+  --border: #3b4252;
+  --border-strong: #4c566a;
+  --primary: #88c0d0;
+  --primary-text: #88c0d0;
+  --primary-solid: #88c0d0;
+  --primary-hover: #81a1c1;
+  --primary-foreground: #242933;
+}
+[data-palette='nord'][data-theme='light'] {
+  --background: #f7f8fb;
+  --background-subtle: #eceff4;
+  --background-muted: #e5e9f0;
+  --foreground: #2e3440;
+  --foreground-muted: #434c5e;
+  --foreground-subtle: #566178;
+  --foreground-faint: #a3adbf;
+  --border: #d8dee9;
+  --border-strong: #c0c9d8;
+  --primary: #3a6a94;
+  --primary-text: #315d85;
+  --primary-solid: #315d85;
+  --primary-hover: #274b6c;
+  --primary-foreground: #ffffff;
+}
+[data-palette='tokyo'] {
+  --background: #16161e;
+  --background-subtle: #1f2030;
+  --background-muted: #292e42;
+  --foreground: #d5dcfb;
+  --foreground-muted: #a9b1d6;
+  --foreground-subtle: #8a93bd;
+  --foreground-faint: #515a80;
+  --border: #292e42;
+  --border-strong: #3b4261;
+  --primary: #7aa2f7;
+  --primary-text: #7aa2f7;
+  --primary-solid: #7aa2f7;
+  --primary-hover: #5f87dc;
+  --primary-foreground: #16161e;
+}
+[data-palette='tokyo'][data-theme='light'] {
+  --background: #f3f4f9;
+  --background-subtle: #e8eaf2;
+  --background-muted: #dfe2ec;
+  --foreground: #2b3150;
+  --foreground-muted: #414868;
+  --foreground-subtle: #5a628a;
+  --foreground-faint: #a0a6c2;
+  --border: #d6d9e6;
+  --border-strong: #bcc1d6;
+  --primary: #2f5fc7;
+  --primary-text: #2853b3;
+  --primary-solid: #2853b3;
+  --primary-hover: #1f4394;
+  --primary-foreground: #ffffff;
+}
+[data-palette='catppuccin'] {
+  --background: #1e1e2e;
+  --background-subtle: #28283a;
+  --background-muted: #313244;
+  --foreground: #cdd6f4;
+  --foreground-muted: #bac2de;
+  --foreground-subtle: #9ba2bf;
+  --foreground-faint: #6c7086;
+  --border: #313244;
+  --border-strong: #45475a;
+  --primary: #cba6f7;
+  --primary-text: #cba6f7;
+  --primary-solid: #cba6f7;
+  --primary-hover: #b08ae0;
+  --primary-foreground: #1e1e2e;
+}
+[data-palette='catppuccin'][data-theme='light'] {
+  --background: #f4f5f9;
+  --background-subtle: #e9ebf1;
+  --background-muted: #dce0e8;
+  --foreground: #3f4259;
+  --foreground-muted: #4c4f69;
+  --foreground-subtle: #5f6278;
+  --foreground-faint: #a5a9b9;
+  --border: #d8dce5;
+  --border-strong: #bcc0cc;
+  --primary: #8033e6;
+  --primary-text: #7429d6;
+  --primary-solid: #7429d6;
+  --primary-hover: #5f1eb3;
+  --primary-foreground: #ffffff;
+}
+[data-palette='rose-pine'] {
+  --background: #191724;
+  --background-subtle: #211f30;
+  --background-muted: #2d2a40;
+  --foreground: #e0def4;
+  --foreground-muted: #c4c0dc;
+  --foreground-subtle: #9893b3;
+  --foreground-faint: #6e6a86;
+  --border: #2d2a40;
+  --border-strong: #403d52;
+  --primary: #ebbcba;
+  --primary-text: #ebbcba;
+  --primary-solid: #ebbcba;
+  --primary-hover: #d39c9a;
+  --primary-foreground: #191724;
+}
+[data-palette='rose-pine'][data-theme='light'] {
+  --background: #faf4ed;
+  --background-subtle: #f2e9e1;
+  --background-muted: #eadfd6;
+  --foreground: #3b3654;
+  --foreground-muted: #575279;
+  --foreground-subtle: #676282;
+  --foreground-faint: #aaa5b8;
+  --border: #e3d8cf;
+  --border-strong: #cfc3ba;
+  --primary: #a5495f;
+  --primary-text: #943d53;
+  --primary-solid: #943d53;
+  --primary-hover: #7a2f42;
+  --primary-foreground: #ffffff;
+}
+/* These backgrounds sit lighter than the default near-black (and darker than
+ * white), so the shared hues move a step to keep 4.5:1. */
+[data-palette]:not([data-theme='light']) {
+  --graph-life: #60a5fa;
+  --graph-project: #c98cf9;
+  --destructive: #f87171;
+}
+[data-palette][data-theme='light'] {
+  --destructive: #c81e1e;
+}
