@@ -328,6 +328,11 @@ export default function PostView({ post, older, newer, onBack }) {
 
       <p className="post-date">
         <time dateTime={post.date || undefined}>{fmtDate(post.date)}</time>
+        {post.updated && (
+          <span className="post-read">
+            updated <time dateTime={post.updated}>{fmtDate(post.updated)}</time>
+          </span>
+        )}
         <span className="post-read">{post.minutes} min read</span>
       </p>
       <h1 className="post-title">{post.title}</h1>

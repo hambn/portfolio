@@ -8,8 +8,7 @@
  * point at the latin file only. Both are declared here rather than in each
  * card's stylesheet so DM Sans isn't defined twice for Discord and Spotify.
  *
- * `font-display: block` so a card never shows its text in a stand-in face
- * and then swaps it; the text waits the moment the file takes instead.
+ * `font-display: swap`, so a card's text is readable before the file arrives.
  *
  * unicode-range keeps the cost of declaring both here at zero: the browser
  * downloads a face only once an element on screen is actually set in it.

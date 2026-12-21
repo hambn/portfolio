@@ -96,6 +96,8 @@ Write the post in Markdown…
 - The route is the file name: `my-post.md` → `/blog/my-post/`. File names
   are lowercase letters, digits and hyphens, unique across folders.
 - `date` is a real `YYYY-MM-DD` date; posts are listed newest first.
+- `updated` is optional, in the same form: the day of the last real change. It
+  is shown on the post and given to search engines and feed readers.
 - Frontmatter is one `key: value` per line, with tags as `[a, b]`. The build
   stops and names the file if it finds anything else.
 - A post without a `title`, or with `draft: true`, is a draft and is not

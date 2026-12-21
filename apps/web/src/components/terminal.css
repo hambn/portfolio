@@ -39,6 +39,7 @@
 /* 8-direction resize handles */
 .term-resize {
   position: absolute;
+  touch-action: none;
   z-index: 5;
 }
 .term-resize-n {
@@ -100,6 +101,7 @@
 
 /* Titlebar */
 .term-bar {
+  touch-action: none; /* a finger drags the window, not the page */
   display: flex;
   align-items: center;
   justify-content: space-between;

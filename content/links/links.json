@@ -6,40 +6,40 @@
   },
   "discord": {
     "userId": "601127931921563669",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/discord"
+    "apiEndpoint": "https://hgh.dev/api/discord"
   },
   "spotify": {
     "userId": "79l2pto8uczqrq46ihzqukw57",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/spotify"
+    "apiEndpoint": "https://hgh.dev/api/spotify"
   },
   "github": {
     "username": "hambn",
     "url": "https://github.com/hambn",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/github"
+    "apiEndpoint": "https://hgh.dev/api/github"
   },
   "gitlab": {
     "username": "ham_bn",
     "url": "https://gitlab.com/ham_bn",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/gitlab"
+    "apiEndpoint": "https://hgh.dev/api/gitlab"
   },
   "steam": {
     "handle": "ham_bn",
     "url": "https://steamcommunity.com/id/ham_bn/",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/steam"
+    "apiEndpoint": "https://hgh.dev/api/steam"
   },
   "x": {
     "handle": "hambn4",
     "url": "https://x.com/hambn4",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/x"
+    "apiEndpoint": "https://hgh.dev/api/x"
   },
   "telegram": {
     "handle": "ham_bn",
     "url": "https://t.me/ham_bn",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/telegram"
+    "apiEndpoint": "https://hgh.dev/api/telegram"
   },
   "linkedin": {
     "handle": "hambn",
     "url": "https://www.linkedin.com/in/hambn/",
-    "apiEndpoint": "https://api.portfolio.hgh.dev/linkedin"
+    "apiEndpoint": "https://hgh.dev/api/linkedin"
   }
 }

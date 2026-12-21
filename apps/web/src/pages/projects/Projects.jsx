@@ -17,6 +17,7 @@ import { useContent } from '../../hooks/useContent.js';
 import { ensureCards, ensureProjects, useSiteCard } from '../../lib/siteFeed.js';
 import { storage } from '../../lib/storage.js';
 import Icon from '../../components/Icon.jsx';
+import SearchField from '../../components/SearchField.jsx';
 import './projects.css';
 import { loadProjectsDirect } from './directProjects.js';
 import { LANG_COLORS } from '../../lib/languages.js';
@@ -296,36 +297,12 @@ export default function Projects() {
       {rawSections.length > 0 && (
         <div className="projects-controls">
           <div className="projects-toolbar">
-            <div className="projects-search-field">
-              <Icon name="search" className="projects-search-icon" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && query) {
-                    event.stopPropagation();
-                    setQuery('');
-                  }
-                }}
-                placeholder={`filter ${totalRepos} repositories...`}
-                aria-label="filter repositories"
-                className="projects-search"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  className="projects-search-clear"
-                  onClick={() => setQuery('')}
-                  aria-label="clear search"
-                >
-                  <Icon name="x" />
-                </button>
-              ) : (
-                <kbd className="projects-search-key" aria-hidden="true">
-                  /
-                </kbd>
-              )}
-            </div>
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              label="filter repositories"
+              placeholder={`filter ${totalRepos} repositories...`}
+            />
             <div className="projects-sort" role="group" aria-label="sort repositories">
               {SORTS.map((option) => (
                 <button

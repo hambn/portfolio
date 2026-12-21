@@ -278,9 +278,6 @@ test('a card with malformed provider data is hidden without blanking the page', 
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.routeWebSocket('**/discord/socket', () => {});
-  await page.route('https://api.portfolio.hgh.dev/**', (route) =>
-    route.fulfill({ status: 503, json: { error: 'unavailable' } }),
-  );
   await page.route('**/api/**', (route) => {
     if (new URL(route.request().url()).pathname === '/api/site')
       return route.fulfill({

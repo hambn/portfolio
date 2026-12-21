@@ -32,8 +32,15 @@ API on a single Cloudflare Worker (Workers Static Assets) at `https://hgh.dev`
 │  │  │  ├─ blog-index.mjs     scans content/blogs/**.md → blog index
 │  │  │  ├─ render-post.mjs    post Markdown → finished HTML (marked +
 │  │  │  │                     highlight.js + code/heading/table chrome)
-│  │  │  └─ prerender.mjs      post-build: static HTML + meta + JSON-LD + RSS feed
-│  │  │                        + sitemap + robots.txt (also injects chunk preloads)
+│  │  │  ├─ og-image.mjs       share-card images (satori)
+│  │  │  ├─ build-fonts.py     cuts src/assets/fonts from the JetBrains release
+│  │  │  ├─ prerender.mjs      post-build entry: one HTML file per page, then
+│  │  │  │                     the files below
+│  │  │  └─ prerender/         site (origin, content, helpers), app (SSR load),
+│  │  │                        shell (template, asset links, font preload),
+│  │  │                        headers (CSP, _headers), embeds (OG, oEmbed),
+│  │  │                        link-pages, feeds (RSS, JSON, sitemap),
+│  │  │                        agent-files (llms.txt, ARD, robots.txt)
 │  │  ├─ tests/
 │  │  │  ├─ site.test.mjs          SEO/prerender assertions on dist/ (test:site)
 │  │  │  ├─ spotify-clock.test.mjs Spotify playback clock (test:unit)
@@ -111,6 +118,7 @@ src/
 │  ├─ cardState.js      shared collapsed-card store (useSyncExternalStore)
 │  ├─ external.js       EXTERNAL — the target/rel props every off-site link spreads
 │  └─ languages.js      GitHub linguist colours (projects + GitHub card)
+├─ assets/fonts/        the two JetBrains Mono files + their licence
 ├─ hooks/               useMediaQuery, useCollapsed, useCopy, usePolledJSON,
 │                       useCardSource (API first, provider as fallback),
 │                       useContent (one piece of content: data, error, retry)
@@ -120,6 +128,7 @@ src/
 │  ├─ Keys.jsx          keyboard shortcuts (g h/p/b/l/r, j/k, /, [ ], t, ?) + their footer panel
 │  ├─ Palette.jsx       command palette (ctrl/cmd+k or :), lazy-loaded with palette.css
 │  ├─ NotFound.jsx      the view for a URL with no page or post behind it
+│  ├─ SearchField.jsx   the blog and projects search box (+ search-field.css)
 │  ├─ ErrorState.jsx    shared load-failure message + retry button
 │  └─ card/             link-card chrome: HeaderButtons, cards.css, ContribGraph
 ├─ pages/               one folder per route (default exports)
@@ -139,7 +148,10 @@ src/
 │  │  ├─ Blog.jsx       container: list ↔ post routing
 │  │  ├─ BlogList.jsx   search + tag filter + pagination
 │  │  ├─ BlogPost.jsx   shows the build's rendered post; draws diagrams
-│  │  └─ blog-ui.jsx    fmtDate, InlineCode, ClickableTag, tag-nav helpers
+│  │  ├─ blog-ui.jsx    fmtDate, ClickableTag, tag-nav helpers
+│  │  ├─ blog.css       page frame + list
+│  │  ├─ post.css       what surrounds a post: header, tags, prev/next
+│  │  └─ markdown.css   the rendered post body and its syntax colours
 │  └─ links/
 │     ├─ Links.jsx      composes the cards; reads links.json
 │     ├─ JumpBar.jsx    the chip per card that jumps to it and opens/collapses it
@@ -157,7 +169,6 @@ src/
 └─ styles/
    ├─ index.css         imports fonts.css + tokens/ + core.css
    ├─ fonts.css         JetBrains Mono @font-face: upright, italic, fallback
-   ├─ blog.css          markdown rendering styles (loads with the blog route)
    ├─ core.css          shared base styles — critical path on every route
    └─ tokens/           colors.css, typography.css, spacing.css
 ```
@@ -232,7 +243,7 @@ with `apps/`, `packages/` or `content/`.
   imported from `src/`; only Mermaid, for posts with a diagram, loads in the
   browser. `BlogPost.jsx` draws diagrams in the site's own colours (Mermaid's
   `base` theme fed from the colour tokens, flat `classic` look) and redraws
-  them from their kept source when the theme is toggled; `blog.css` stops a
+  them from their kept source when the theme is toggled; `markdown.css` stops a
   wide diagram shrinking past legibility and scrolls it instead. A body
   that opens with `# <its own title>` has that line dropped — the page already
   renders the title as its one `<h1>` (asserted by `test:site`).
@@ -243,25 +254,25 @@ with `apps/`, `packages/` or `content/`.
   arrives text is set in 'JetBrains Mono Fallback' (a metric-matched local
   face, listed before any installed JetBrains Mono in `--font-mono`), so the
   swap moves no line breaks and causes no layout shift.
-- **Self-hosted.** One variable font (JetBrains Mono) is bundled and `mermaid`
+- **Self-hosted.** JetBrains Mono (upright and italic) is bundled and `mermaid`
   is lazy-loaded — no third-party CDN.
 - **Fonts declare their own `@font-face`.** `@fontsource-variable` package
   entrypoints register every subset (cyrillic, greek, vietnamese…), so
-  `styles/fonts.css` and `pages/links/link-fonts.css` point at the `files/`
-  woff2 directly with a latin `unicode-range`. Importing the package root
+  `pages/links/link-fonts.css` points at the `files/` woff2 directly with a
+  latin `unicode-range`, and `styles/fonts.css` at our own files. Importing the package root
   instead quietly adds four unused downloads per family.
-- **The latin file has few symbols.** It carries `↑` and `↓` but not `←`, `→`
-  or `↗`; a glyph outside it is drawn in whatever the system falls back to.
-  Use `components/Icon.jsx` for arrows in mono text. The cards on the links
-  page set their own brand faces and are not bound by this. Its only OpenType
-  features are `calt ccmp frac locl`: there is no slashed zero or stylistic
-  set to switch on.
+- **JetBrains Mono is our own cut.** `scripts/build-fonts.py` keeps weights
+  400–800, latin, arrows, box drawing and check marks, makes the round 6 and 9
+  the default, and drops the coding ligatures; its docstring says how to run it.
+  A character outside its `UNICODES` is drawn in a system font: add it there
+  and to `unicode-range` in `styles/fonts.css`. Weights under 400 and OpenType
+  feature settings do nothing.
 - **Word gaps are drawn in for the monospace.** A mono space is as wide as a
   letter, so headings (`--word-heading`, in `core.css`) and running prose
   (`--word-prose`: the home intro and `.markdown-body`) tighten it. Code,
   `kbd` and anything aligned on the character grid keep the full space, and
   `.link-card` resets it for the brand faces.
-- **Content-Security-Policy is an HTTP header.** `scripts/prerender.mjs`
+- **Content-Security-Policy is an HTTP header.** `scripts/prerender/headers.mjs`
   hashes the build-controlled inline scripts in the head, then writes the
   policy to `dist/_headers`. The web Dockerfile extracts the same header for
   nginx. Inline event handlers and `eval` are blocked. Exercise client navigation

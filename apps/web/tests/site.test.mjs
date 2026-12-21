@@ -137,6 +137,7 @@ test('feeds and crawler hints respect the deployment base', () => {
   const feed = read('feed.xml');
   assert.ok(feed.includes(`href="${root}/feed.xml"`));
   assert.match(feed, /<lastBuildDate>[^<]+<\/lastBuildDate>/);
+  assert.equal(feed.match(/<content:encoded>/g).length, posts.length);
   const jsonFeed = JSON.parse(read('feed.json'));
   assert.equal(jsonFeed.version, 'https://jsonfeed.org/version/1.1');
   assert.equal(jsonFeed.feed_url, `${root}/feed.json`);
@@ -145,6 +146,8 @@ test('feeds and crawler hints respect the deployment base', () => {
     assert.ok(item.url.startsWith(`${root}/blog/`));
     assert.ok(item.image.startsWith(`${root}/og/blog-`));
     assert.ok(item.content_html.length > 0);
+    assert.ok(!item.content_html.includes('code-copy'));
+    assert.ok(!/(?:href|src)="(?!https?:|mailto:|data:)/.test(item.content_html));
   }
   assert.ok(read('index.html').includes(`type="application/feed+json"`));
   const notFound = read('404.html');
@@ -323,11 +326,16 @@ test('frontmatter is read faithfully or refused', () => {
     assert.deepEqual(quoted.tags, ['a', 'b']);
     assert.equal(quoted.date, '2026-02-28');
 
+    assert.ok(!('updated' in quoted));
+    const [revised] = index('revised.md', 'title: T\ndate: 2026-02-28\nupdated: 2026-03-04');
+    assert.equal(revised.updated, '2026-03-04');
+
     assert.deepEqual(index('draft.md', 'title: Not yet\ndraft: true'), []);
 
     for (const [name, frontmatter, error] of [
       ['bad-date.md', 'title: T\ndate: June 1, 2026', /not a real YYYY-MM-DD date/],
       ['bad-date.md', 'title: T\ndate: 2026-13-45', /not a real YYYY-MM-DD date/],
+      ['bad-update.md', 'title: T\nupdated: 2026-02-30', /not a real YYYY-MM-DD date/],
       ['Spaced Name.md', 'title: T', /lowercase letters, digits and hyphens/],
       ['block-tags.md', 'title: T\ntags:\n  - k8s', /unsupported frontmatter line/],
       ['folded.md', 'title: T\ndescription: >\n  text', /unsupported frontmatter line/],

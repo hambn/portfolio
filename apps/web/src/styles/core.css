@@ -26,11 +26,6 @@ body {
   font-weight: var(--fw-body);
   line-height: var(--leading-body);
   letter-spacing: var(--tracking-body);
-  font-optical-sizing: auto;
-  /* JetBrains Mono's coding ligatures fuse `--`, `->` and `!=` into one glyph,
-     which misreads in prose and in the `$ command` labels. Code blocks turn
-     them back on (blog.css). */
-  font-variant-ligatures: none;
 }
 a {
   color: inherit;
@@ -96,7 +91,14 @@ li {
   border-radius: var(--radius-sm);
 }
 
-/* ── Scrollbar ── */
+/* ── Scrollbar ──
+ * Firefox takes the standard property. Where the pseudo-elements work they are
+ * used instead, because setting `scrollbar-color` there switches them off. */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -108,8 +110,10 @@ li {
   background: var(--border-strong);
   border-radius: var(--radius-full);
 }
-::-webkit-scrollbar-thumb:hover {
-  background: var(--foreground-subtle);
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--foreground-subtle);
+  }
 }
 
 /* ── Selection ── */
@@ -172,7 +176,8 @@ html[data-transition='theme']::view-transition-new(root) {
 html[data-navigated] #content > main {
   animation: page-in 180ms var(--ease-spring);
 }
-/* The same fallback for the theme flip (Nav.jsx): colours cross-fade. */
+/* Without view transitions a theme flip cross-fades its colours instead
+ * (lib/transition.js). */
 html.theme-switching,
 html.theme-switching *,
 html.theme-switching *::before,

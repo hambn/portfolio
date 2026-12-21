@@ -30,7 +30,7 @@ function XProfile({ username, apiEndpoint }) {
   const href = username ? `https://x.com/${username}` : 'https://x.com';
   const endpoint = new URL(
     apiEndpoint || apiUrl('/x'),
-    globalThis.location?.origin || 'https://api.portfolio.hgh.dev',
+    globalThis.location?.origin || 'https://hgh.dev',
   );
   endpoint.searchParams.set('username', username || '');
   const { loading, error } = usePolledJSON(

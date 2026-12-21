@@ -273,9 +273,11 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, []);
 
@@ -526,7 +528,7 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
       } else {
         let copied = false;
         try {
-          await navigator.clipboard?.writeText(addr);
+          await navigator.clipboard.writeText(addr);
           copied = true;
         } catch {}
         push({

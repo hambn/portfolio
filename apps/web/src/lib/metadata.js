@@ -2,6 +2,9 @@ import { routes } from '../routes.js';
 
 export const isoDate = (date) => /^\d{4}-\d{2}-\d{2}/.exec(date || '')?.[0] || '';
 
+/** When a post last changed: its `updated` date, or the day it was published. */
+export const modifiedDate = (post) => isoDate(post?.updated) || isoDate(post?.date);
+
 // Defaults are conservative: ask explicitly for full-size image previews and
 // untruncated snippets so results aren't capped at a thumbnail and 160 chars.
 export const INDEX_ROBOTS =
@@ -150,7 +153,7 @@ export function pageGraph(meta, person, siteRoot, posts = [], mainEntity) {
     url: abs(`blog/${post.slug}`),
     mainEntityOfPage: abs(`blog/${post.slug}`),
     datePublished: isoDate(post.date) || undefined,
-    dateModified: isoDate(post.date) || undefined,
+    dateModified: modifiedDate(post) || undefined,
     inLanguage: 'en',
     isAccessibleForFree: true,
     image: `${siteRoot}/og/blog-${post.slug}.png`,
@@ -264,6 +267,8 @@ export function updateDocumentMetadata(meta, profile, posts, mainEntity, fallbac
   if (meta.post) {
     if (isoDate(meta.post.date))
       setMeta('property', 'article:published_time', isoDate(meta.post.date));
+    if (isoDate(meta.post.updated))
+      setMeta('property', 'article:modified_time', isoDate(meta.post.updated));
     if (profile?.name) setMeta('property', 'article:author', profile.name);
   }
   for (const tag of meta.post?.tags || []) {

@@ -32,96 +32,9 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.projects-search-field {
-  position: relative;
-  flex: 1;
+/* below this the sort buttons wrap under the field */
+.projects-toolbar > .search-field {
   min-width: 220px;
-}
-.projects-search-icon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  z-index: 1;
-  transform: translateY(-50%);
-  color: var(--foreground-subtle);
-  font-size: 14px;
-  pointer-events: none;
-  transition: color var(--transition-base);
-}
-.projects-search-field:focus-within .projects-search-icon {
-  color: var(--primary);
-}
-.projects-search {
-  width: 100%;
-  padding: 8px 34px 8px 34px;
-  background: var(--background-subtle);
-  color: var(--foreground);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  outline: none;
-  transition:
-    border-color var(--transition-base),
-    box-shadow var(--transition-base);
-}
-.projects-search::placeholder {
-  color: var(--foreground-subtle);
-}
-@media (hover: hover) {
-  .projects-search:hover {
-    border-color: var(--border-strong);
-  }
-}
-.projects-search:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary-ring);
-}
-.projects-search-key {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  min-width: 18px;
-  padding: 0 5px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
-  color: var(--foreground-subtle);
-  pointer-events: none;
-}
-.projects-search:focus ~ .projects-search-key {
-  display: none;
-}
-@media (hover: none) {
-  .projects-search-key {
-    display: none;
-  }
-}
-.projects-search-clear {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--foreground-subtle);
-  font-size: 12px;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .projects-search-clear:hover {
-    color: var(--foreground);
-    background: var(--background-muted);
-  }
 }
 .projects-sort {
   display: inline-flex;

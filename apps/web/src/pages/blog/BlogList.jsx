@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { currentRoute, feedHref, followRoute, routeHref } from '../../lib/router.js';
 import Icon from '../../components/Icon.jsx';
+import SearchField from '../../components/SearchField.jsx';
 import { PortfolioData } from '../../lib/data.js';
 import { ClickableTag, fmtDate, goToTag, readUrlTags } from './blog-ui.jsx';
 
@@ -156,40 +157,16 @@ export default function PostList({ posts }) {
       </div>
 
       <div className={`blog-toolbar${activeTags.length ? ' is-filtered' : ''}`}>
-        <div className="blog-search-field">
-          <Icon name="search" className="blog-search-icon" />
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              loadBodies();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && query) {
-                e.stopPropagation();
-                setQuery('');
-              }
-            }}
-            onFocus={loadBodies}
-            placeholder="search posts..."
-            aria-label="search posts"
-            className="blog-search"
-          />
-          {query ? (
-            <button
-              type="button"
-              className="blog-search-clear"
-              onClick={() => setQuery('')}
-              aria-label="clear search"
-            >
-              <Icon name="x" />
-            </button>
-          ) : (
-            <kbd className="blog-search-key" aria-hidden="true">
-              /
-            </kbd>
-          )}
-        </div>
+        <SearchField
+          value={query}
+          onChange={(text) => {
+            setQuery(text);
+            loadBodies();
+          }}
+          onFocus={loadBodies}
+          label="search posts"
+          placeholder="search posts..."
+        />
 
         {allTags.length > 0 && (
           <div ref={filterRef} className="blog-filter">

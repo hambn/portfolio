@@ -1,30 +1,26 @@
-/* Self-hosted webfaces, declared by hand rather than imported from @fontsource.
+/* JetBrains Mono, cut down to what this site sets.
  *
- * @fontsource's own stylesheets register every subset it ships — cyrillic,
- * greek, latin-ext, vietnamese — and Vite emits a woff2 for each one. The site
- * renders latin only, so those extra faces are bytes nobody ever needs. Each
- * face below points straight at the latin file, with the unicode-range
- * @fontsource generates for it, so the browser still declines to download the
- * font at all on a page with no matching glyphs.
- *
- * Latin range (@fontsource's `wght.css`): basic latin, punctuation, currency,
- * the up and down arrows and the replacement char. Other arrows and symbols
- * are not in the file; draw those with components/Icon.jsx.
+ * scripts/build-fonts.py makes both files from the official release: weights
+ * 400 to 800, latin with its punctuation, arrows, box drawing and check marks,
+ * the rounder 6 and 9, and no coding ligatures. That is well under half the
+ * size of the packaged latin file, which also lacks most of the arrows. The
+ * unicode-range below repeats the script's UNICODES; change them together.
  */
 
 /* `swap` with the metric-matched fallback below: the prerender preloads this
- * file (preloadFont() in scripts/prerender.mjs), so fast links paint directly
+ * file (scripts/prerender/shell.mjs), so fast links paint directly
  * in JetBrains Mono while slow links render text immediately with zero shift. */
 @font-face {
   font-family: 'JetBrains Mono Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 800;
-  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
-    format('woff2-variations');
+  font-weight: 400 800;
+  src: url('../assets/fonts/jetbrains-mono.woff2') format('woff2-variations');
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2010-2015, U+2018-201E, U+2020-2022,
+    U+2026, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2196-2199, U+2212,
+    U+2260, U+2264-2265, U+2500, U+2502, U+250C, U+2510, U+2514, U+2518, U+251C, U+2524, U+252C,
+    U+2534, U+253C, U+2713, U+2717;
 }
 
 /* The drawn italic, for emphasis in posts and comments in code. Without it the
@@ -33,12 +29,13 @@
   font-family: 'JetBrains Mono Variable';
   font-style: italic;
   font-display: swap;
-  font-weight: 100 800;
-  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-italic.woff2')
-    format('woff2-variations');
+  font-weight: 400 800;
+  src: url('../assets/fonts/jetbrains-mono-italic.woff2') format('woff2-variations');
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2010-2015, U+2018-201E, U+2020-2022,
+    U+2026, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2196-2199, U+2212,
+    U+2260, U+2264-2265, U+2500, U+2502, U+250C, U+2510, U+2514, U+2518, U+251C, U+2524, U+252C,
+    U+2534, U+253C, U+2713, U+2717;
 }
 
 /* Metric-matched fallbacks across Windows, Linux, Android and macOS so the
