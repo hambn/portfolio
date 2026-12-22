@@ -32,8 +32,9 @@ import { SteamCard } from './steam/SteamCard.jsx';
 // How long a deep-linked card is held in place while the page fills in.
 const DEEP_LINK_HOLD_MS = 6000;
 
-// The page's cards, in order. `half` cards share a row with their neighbour
-// where there is room for two.
+// The page's cards, in order. The ones with a `column` stand in two columns where
+// there is room, split so that both come out about as tall with every card at its
+// own height: a short one (X) goes above a tall one (LinkedIn), not beside it.
 function cardList(config, profile) {
   const handles = new Map(
     buildLinkServices(config, profile).map((service) => [service.cardId, service.handle]),
@@ -49,14 +50,14 @@ function cardList(config, profile) {
       id: 'dc',
       slug: 'discord',
       label: 'Discord',
-      half: true,
+      column: 0,
       node: <DiscordCard {...config.discord} />,
     },
     config.telegram && {
       id: 'tg',
       slug: 'telegram',
       label: 'Telegram',
-      half: true,
+      column: 0,
       node: (
         <TelegramCard
           username={config.telegram.username}
@@ -70,14 +71,14 @@ function cardList(config, profile) {
       id: 'x',
       slug: 'x',
       label: 'X',
-      half: true,
+      column: 1,
       node: <XCard handle={config.x.handle} url={config.x.url} />,
     },
     config.linkedin && {
       id: 'li',
       slug: 'linkedin',
       label: 'LinkedIn',
-      half: true,
+      column: 1,
       node: <LinkedInCard handle={config.linkedin.handle} url={config.linkedin.url} />,
     },
     config.github && {
@@ -130,6 +131,34 @@ function cardList(config, profile) {
   return cards.map((card) => ({ ...card, handle: handles.get(card.id) || '' }));
 }
 
+// The cards as they are laid out: one to a row, except for a run of cards with a
+// `column`, which becomes a list of columns.
+function cardRows(cards) {
+  const rows = [];
+  for (const card of cards) {
+    if (card.column == null) {
+      rows.push(card);
+      continue;
+    }
+    if (!Array.isArray(rows.at(-1))) rows.push([]);
+    const columns = rows.at(-1);
+    (columns[card.column] ??= []).push(card);
+  }
+  return rows.map((row) => (Array.isArray(row) ? row.filter(Boolean) : row));
+}
+
+// Cards render provider data this site does not control; a field in an unexpected
+// shape hides that one card instead of the whole page.
+function CardItem({ card }) {
+  return (
+    <div id={`card-${card.id}`} className="links-item" data-svc={card.id}>
+      <CardHandle.Provider value={card.handle}>
+        <ErrorBoundary>{card.node}</ErrorBoundary>
+      </CardHandle.Provider>
+    </div>
+  );
+}
+
 // The whole page as one contact for an address book.
 function SaveContact({ config, profile }) {
   const save = () => {
@@ -153,6 +182,7 @@ export default function Links({ route }) {
   const { data: config, error, retry } = useContent('links');
   const { data: profile } = useContent('profile');
   const cards = useMemo(() => (config ? cardList(config, profile) : []), [config, profile]);
+  const rows = useMemo(() => cardRows(cards), [cards]);
   const serviceSlug = (route || '').split('/')[1] || '';
   const focusedService = useMemo(
     () => (config && serviceSlug ? findLinkService(config, serviceSlug, profile) : null),
@@ -259,20 +289,21 @@ export default function Links({ route }) {
       <LinksFeed config={config}>
         <JumpBar cards={cards} />
         <div className="links-list">
-          {/* Cards render provider data this site does not control; a field in
-              an unexpected shape hides that one card instead of the whole page. */}
-          {cards.map((card) => (
-            <div
-              key={card.id}
-              id={`card-${card.id}`}
-              className={`links-item${card.half ? ' is-half' : ''}`}
-              data-svc={card.id}
-            >
-              <CardHandle.Provider value={card.handle}>
-                <ErrorBoundary>{card.node}</ErrorBoundary>
-              </CardHandle.Provider>
-            </div>
-          ))}
+          {rows.map((row) =>
+            Array.isArray(row) ? (
+              <div key={row[0][0].id} className="links-columns">
+                {row.map((column) => (
+                  <div key={column[0].id} className="links-column">
+                    {column.map((card) => (
+                      <CardItem key={card.id} card={card} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <CardItem key={row.id} card={row} />
+            ),
+          )}
         </div>
       </LinksFeed>
     </main>

@@ -11,7 +11,6 @@ import {
   parseSnapshot,
   pendingResponse,
   refreshWithCooldown,
-  snapshotExpired,
   storedImage,
 } from '../lib/snapshot.js';
 import { stripHtml, metaContent, htmlAttributes, decodeHtml } from '../lib/html.js';
@@ -132,8 +131,9 @@ async function respond(services: Services, kind?: 'avatar' | 'banner'): Promise<
     (await refreshWithCooldown(services, `x:retry:${configuredXUsername}`, () =>
       refreshX(services),
     ));
-  if (!snapshot || snapshotExpired(services, snapshot.updatedAt))
-    return pendingResponse({ error: 'x_cache_pending' });
+  // Served however old it is: X can stop answering visitors who are not signed in,
+  // and the last profile it gave is still the best one there is.
+  if (!snapshot) return pendingResponse({ error: 'x_cache_pending' });
   if (kind) {
     const image = snapshot.images[kind];
     if (!image) return json({ error: 'x_image_unavailable' }, 404);

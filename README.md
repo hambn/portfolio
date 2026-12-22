@@ -149,7 +149,7 @@ Every route, its cache lifetime and behaviour is listed in the API guide:
 LinkedIn runs entirely inside the API. Node starts a refresh on startup and every
 hour; Workers use the hourly scheduled handler. Profile data and images are saved
 together in `/data` for the container or KV for Workers. Failed refreshes retain
-the last successful snapshot for up to seven days.
+the last successful snapshot until LinkedIn answers again.
 
 Set `LINKEDIN_URL` to choose a public profile at runtime without rebuilding the
 container. If omitted, the API uses `linkedin.handle` from
@@ -187,7 +187,8 @@ updates.
 The Node adapter refreshes at startup and hourly, with overlapping scheduled jobs
 coalesced. Tokens, snapshots, and cached images persist on disk across restarts.
 Both runtimes keep the previous image after a temporary download failure and
-serve profile snapshots for up to seven days after a failed refresh. Run `npm run test:telegram` for scheduler, cache, parsing,
+keep serving the last profile snapshot after a failed refresh (Telegram for up to
+seven days, X and LinkedIn until they answer again). Run `npm run test:telegram` for scheduler, cache, parsing,
 and failure regression checks.
 
 The card's wallpaper asset comes from

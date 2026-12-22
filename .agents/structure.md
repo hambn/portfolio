@@ -177,7 +177,8 @@ src/
 │  │  ├─ markdown.css   the rendered post body
 │  │  └─ syntax.css     its code colours, one set per colour scheme
 │  └─ links/
-│     ├─ Links.jsx      composes the cards; reads links.json
+│     ├─ Links.jsx      composes the cards; reads links.json. Cards with a
+│     │                 `column` stand in two columns of about equal height
 │     ├─ cardSummary.js one live line per service, read from the site feed
 │     ├─ CardNote.jsx   draws that line in the jump bar
 │     ├─ CardFrame.jsx  the shared card: handle, header with its buttons, and a
