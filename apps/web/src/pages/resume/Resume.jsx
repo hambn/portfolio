@@ -4,16 +4,8 @@ import React from 'react';
 import { useContent } from '../../hooks/useContent.js';
 import ErrorState from '../../components/ErrorState.jsx';
 import Icon from '../../components/Icon.jsx';
+import { skillGroups } from '../../lib/skills.js';
 import { EXTERNAL } from '../../lib/external.js';
-
-function ResumeSectionLabel({ text }) {
-  return (
-    <div className="resume-section-label">
-      <h2>{text}</h2>
-      <div className="resume-rule" />
-    </div>
-  );
-}
 
 function ResumeEntry({
   role,
@@ -26,34 +18,30 @@ function ResumeEntry({
   description,
   employment,
 }) {
-  const active = end === 'present' ? ' is-active' : '';
+  const active = end === 'present';
 
   return (
     <div className="resume-entry">
       <div className="resume-entry-head">
-        <span className="resume-entry-title">{role || degree}</span>
+        <h3 className="resume-entry-title">{role || degree}</h3>
         <span className="resume-entry-dates">
-          {start}
-          <span className="resume-dash">–</span>
-          <span className={active.trim() || undefined}>{end}</span>
+          {start} – <span className={active ? 'is-active' : undefined}>{end}</span>
         </span>
       </div>
 
       <div className="resume-entry-meta">
-        <span className={`resume-entry-org${active}`}>{company || school}</span>
-        {location && <span className="resume-entry-location">· {location}</span>}
-        {employment && <span className="resume-entry-employment">{employment}</span>}
+        <span className="resume-entry-org">{company || school}</span>
+        {employment && <span>{employment}</span>}
+        {location && <span>{location}</span>}
       </div>
 
       {description &&
         (Array.isArray(description) ? (
-          <div>
-            {description.map((d, i) => (
-              <div key={i} className="resume-entry-text resume-entry-line">
-                {d}
-              </div>
+          <ul className="resume-entry-text">
+            {description.map((line) => (
+              <li key={line}>{line}</li>
             ))}
-          </div>
+          </ul>
         ) : (
           <p className="resume-entry-text">{description}</p>
         ))}
@@ -61,18 +49,16 @@ function ResumeEntry({
   );
 }
 
-function ResumeSection({ label, items }) {
-  if (!items.length) return null;
+function ResumeSection({ label, children }) {
   return (
     <section className="resume-section">
-      <ResumeSectionLabel text={label} />
-      {items.map((item, i) => (
-        <ResumeEntry key={i} {...item} />
-      ))}
-      <div className="resume-rule" />
+      <h2 className="resume-label">{label}</h2>
+      <div>{children}</div>
     </section>
   );
 }
+
+const entries = (items) => items.map((item, i) => <ResumeEntry key={i} {...item} />);
 
 export default function Resume() {
   const sources = [useContent('resume'), useContent('profile'), useContent('links')];
@@ -84,26 +70,26 @@ export default function Resume() {
 
   const experience = resume?.items?.filter((i) => i.type === 'work') || [];
   const education = resume?.items?.filter((i) => i.type === 'education') || [];
-  const skills = resume?.skills || [];
+  const skills = skillGroups(resume?.skills);
 
   const contactItems = [
     links?.email && {
-      label: 'email',
+      icon: 'mail',
       href: 'mailto:' + links.email.address,
       text: links.email.address,
     },
     links?.github && {
-      label: 'github',
+      icon: 'github',
       href: links.github.url,
       text: 'github.com/' + (links.github.username || ''),
     },
     links?.telegram && {
-      label: 'telegram',
+      icon: 'telegram',
       href: links.telegram.url,
       text: 't.me/' + (links.telegram.handle || ''),
     },
     links?.linkedin && {
-      label: 'linkedin',
+      icon: 'linkedin',
       href: links.linkedin.url,
       text: 'linkedin.com/in/' + (links.linkedin.handle || ''),
     },
@@ -111,11 +97,6 @@ export default function Resume() {
 
   return (
     <main className="resume-main">
-      <button type="button" className="resume-print-btn" onClick={() => window.print()}>
-        <Icon name="printer" />
-        print / save pdf
-      </button>
-
       {error && (
         <div className="resume-error">
           <ErrorState message="failed to load resume data." onRetry={retry} />
@@ -126,38 +107,43 @@ export default function Resume() {
           <h1 className="resume-name">{profile?.name || ''}</h1>
           <p className="resume-role">{profile?.title || ''}</p>
         </div>
-
+        <button type="button" className="resume-print-btn" onClick={() => window.print()}>
+          <Icon name="printer" />
+          print / save pdf
+        </button>
         {contactItems.length > 0 && (
-          <div className="resume-contact">
-            {contactItems.map(({ label, href, text }) => (
-              <div key={label}>
+          <ul className="resume-contact">
+            {contactItems.map(({ icon, href, text }) => (
+              <li key={icon}>
                 <a href={href} {...EXTERNAL}>
+                  <Icon name={icon} />
                   {text}
                 </a>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </header>
 
       {profile?.bio && <p className="resume-bio">{profile.bio}</p>}
 
-      <div className="resume-rule resume-divider" />
-
-      <ResumeSection label="experience" items={experience} />
-      <ResumeSection label="education" items={education} />
-
+      {experience.length > 0 && (
+        <ResumeSection label="experience">{entries(experience)}</ResumeSection>
+      )}
+      {education.length > 0 && (
+        <ResumeSection label="education">{entries(education)}</ResumeSection>
+      )}
       {skills.length > 0 && (
-        <section className="resume-section">
-          <ResumeSectionLabel text="skills" />
-          <div className="resume-skills">
-            {skills.map((s) => (
-              <span key={s} className="resume-skill">
-                {s}
-              </span>
+        <ResumeSection label="skills">
+          <ul className="resume-skills">
+            {skills.map(({ label, items }) => (
+              <li key={label}>
+                <span className="resume-skills-area">{label}</span>
+                {items.join(', ')}
+              </li>
             ))}
-          </div>
-        </section>
+          </ul>
+        </ResumeSection>
       )}
     </main>
   );

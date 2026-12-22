@@ -6,8 +6,8 @@ import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { xUsername } from '@portfolio/shared/x';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 const X_ICON = BRAND_ICON.x;
@@ -26,7 +26,7 @@ function XProfile({ username, apiEndpoint }) {
   const [profile, setProfile] = useState(null);
   const [failedAvatar, setFailedAvatar] = useState(null);
   const [failedBanner, setFailedBanner] = useState(null);
-  const [collapsed, toggleCollapse] = useCollapsed('x_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('x'));
   const href = username ? `https://x.com/${username}` : 'https://x.com';
   const endpoint = new URL(
     apiEndpoint || apiUrl('/x'),
@@ -43,35 +43,10 @@ function XProfile({ username, apiEndpoint }) {
   );
   const avatar = profile?.avatar ? new URL(profile.avatar, endpoint).href : null;
   const banner = profile?.banner ? new URL(profile.banner, endpoint).href : null;
-  const [copied, copyLink] = useCopy(href);
   return (
     <div className="x-card link-card">
-      <div className="x-header link-card-header">
-        <a href={href} {...EXTERNAL} className="link-card-brand">
-          <svg viewBox="0 0 24 24" width={24} height={24} className="x-logo">
-            <path d={X_ICON} />
-          </svg>
-          <span className="x-wordmark link-card-title">X</span>
-        </a>
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--x-blue)"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy X profile link"
-            href={href}
-            openTitle="Open on X"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
-      <div
-        data-card="x"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardHeader id="x" label="X" href={href} />
+      <CardBody id="x" collapsed={collapsed}>
         <div className="x-banner-wrap">
           {banner && banner !== failedBanner ? (
             <LazyImage
@@ -97,8 +72,8 @@ function XProfile({ username, apiEndpoint }) {
                   className="x-avatar"
                   src={avatar}
                   alt=""
-                  width={112}
-                  height={112}
+                  width={92}
+                  height={92}
                   onError={() => setFailedAvatar(avatar)}
                 />
               ) : (
@@ -168,7 +143,7 @@ function XProfile({ username, apiEndpoint }) {
             </p>
           )}
         </div>
-      </div>
+      </CardBody>
     </div>
   );
 }

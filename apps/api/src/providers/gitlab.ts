@@ -19,6 +19,27 @@ async function get<T extends z.ZodType>(services: Services, path: string, schema
   return readJSON(response, schema);
 }
 
+// GitLab's user search does not know an account by a name it used to have, but
+// its calendar page redirects to the new one. Asked only when the search comes
+// back empty, so renaming the account does not blank the card.
+async function currentName(services: Services, username: string): Promise<string | null> {
+  const response = await fetchWithTimeout(
+    services,
+    `${GITLAB_ORIGIN}${gitlabPaths.calendar(username)}`,
+    { headers: { 'User-Agent': 'portfolio-api' }, redirect: 'manual' },
+  );
+  await response.body?.cancel();
+  const target = response.headers.get('Location') || '';
+  return /^(?:https:\/\/gitlab\.com)?\/users\/([\w.-]+)\/calendar\.json$/.exec(target)?.[1] ?? null;
+}
+
+async function profile(services: Services, username: string) {
+  const found = await get(services, gitlabPaths.users(username), users);
+  if (found.length) return found;
+  const renamed = await currentName(services, username);
+  return renamed ? get(services, gitlabPaths.users(renamed), users) : found;
+}
+
 export async function handle(request: Request, services: Services) {
   const url = new URL(request.url);
   const username = url.searchParams.get('username') || identities.gitlab;
@@ -32,7 +53,7 @@ export async function handle(request: Request, services: Services) {
         key: `gitlab:/gitlab:${username}`,
         ttl: PROFILE_TTL,
         schema: users,
-        load: () => get(services, gitlabPaths.users(username), users),
+        load: () => profile(services, username),
       });
       return persistedResponse(services, value, PROFILE_TTL, 'gitlab_unavailable');
     }

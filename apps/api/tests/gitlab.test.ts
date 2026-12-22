@@ -67,3 +67,21 @@ test('/gitlab/contributions is pinned to the configured account', async () => {
   );
   assert.equal(response.status, 400);
 });
+
+test('/gitlab finds an account that has been renamed', async () => {
+  const services = testServices({
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith('/calendar.json'))
+        return new Response(null, {
+          status: 301,
+          headers: { Location: 'https://gitlab.com/users/new-name/calendar.json' },
+        });
+      return Response.json(
+        url.endsWith('username=new-name') ? [{ username: 'new-name', avatar_url: null }] : [],
+      );
+    },
+  });
+  const response = await handleRequest(new Request('https://api.test/gitlab'), services);
+  assert.equal(((await response.json()) as { username: string }[])[0]?.username, 'new-name');
+});

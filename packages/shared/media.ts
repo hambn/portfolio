@@ -29,7 +29,13 @@ const paths: Record<string, string[]> = {
   'gitlab.com': ['/uploads/'],
   // GitHub's static assets: only the achievement badges are drawn.
   'github.githubassets.com': ['/assets/'],
-  'cdn.discordapp.com': ['/avatars/', '/embed/avatars/', '/app-assets/', '/app-icons/'],
+  'cdn.discordapp.com': [
+    '/avatars/',
+    '/avatar-decoration-presets/',
+    '/embed/avatars/',
+    '/app-assets/',
+    '/app-icons/',
+  ],
   'pbs.twimg.com': ['/profile_images/', '/profile_banners/'],
 };
 

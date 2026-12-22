@@ -1,47 +1,15 @@
 // Nav.jsx — top navigation + theme toggle.
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useContent } from '../hooks/useContent.js';
 import { followRoute, routeHref } from '../lib/router.js';
-import { storage } from '../lib/storage.js';
-import { viewTransition } from '../lib/transition.js';
+import { syncThemeColor, toggleTheme } from '../lib/theme.js';
 import Icon from './Icon.jsx';
 
 const NAV_ITEMS = ['projects', 'blog', 'links'];
 
-const THEME_COLOR = { dark: '#09090b', light: '#ffffff' };
-
-// The theme lives on <html data-theme> (set before first paint by index.html)
-// and the icons swap in CSS, so toggling needs no React state or re-render.
-let switching;
-export function toggleTheme() {
-  const root = document.documentElement;
-  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  storage.set('hambn-theme', next);
-  const themeColor = document.querySelector('meta[name="theme-color"]');
-  // The new theme opens as a circle from the toggle (core.css, theme-reveal).
-  const box = document.querySelector('.nav-theme')?.getBoundingClientRect();
-  if (box) {
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    const reach = Math.hypot(Math.max(x, window.innerWidth - x), window.innerHeight - y);
-    root.style.setProperty('--reveal-x', `${x}px`);
-    root.style.setProperty('--reveal-y', `${y}px`);
-    root.style.setProperty('--reveal-r', `${Math.ceil(reach)}px`);
-  }
-  const apply = () => {
-    root.setAttribute('data-theme', next);
-    if (themeColor) themeColor.content = THEME_COLOR[next];
-  };
-  if (viewTransition('theme', apply)) return;
-  // Without view transitions, core.css cross-fades colours while this class
-  // is on; ordinary hover transitions keep their own timing after.
-  root.classList.add('theme-switching');
-  clearTimeout(switching);
-  switching = setTimeout(() => root.classList.remove('theme-switching'), 260);
-}
-
 export default function Nav({ page }) {
   const { data: profile } = useContent('profile');
+  useEffect(syncThemeColor, []);
 
   // Everything visual lives in core.css; the active route is expressed as
   // aria-current so CSS and assistive tech read it from the same attribute.
@@ -100,7 +68,7 @@ export default function Nav({ page }) {
           className="nav-palette"
           onClick={() => window.dispatchEvent(new CustomEvent('portfolio:palette'))}
           aria-label="search and commands"
-          title="search & commands (Ctrl+K or :)"
+          title="search, commands & colors (Ctrl+K or :)"
         >
           <Icon name="search" />
         </button>

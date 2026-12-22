@@ -1,30 +1,25 @@
-// BlogList.jsx — post list: search, tag filtering, pagination.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+// BlogList.jsx — post list: search, a filter menu (order, year, tags), pagination.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { currentRoute, feedHref, followRoute, routeHref } from '../../lib/router.js';
 import Icon from '../../components/Icon.jsx';
+import Marked from '../../components/Marked.jsx';
 import SearchField from '../../components/SearchField.jsx';
+import { useDismiss } from '../../hooks/useDismiss.js';
+import { useFlip } from '../../hooks/useFlip.js';
+import { usePresence } from '../../hooks/usePresence.js';
 import { PortfolioData } from '../../lib/data.js';
-import { ClickableTag, fmtDate, goToTag, readUrlTags } from './blog-ui.jsx';
+import { ClickableTag, fmtDate, fmtShort, goToTag, readUrlTags, readUrlYear } from './blog-ui.jsx';
 
 const POSTS_PER_PAGE = 15;
+const ORDERS = ['newest', 'oldest', 'shortest'];
 
-/** Highlight case-insensitive occurrences of `needle` inside `text`. */
-function highlight(text, needle) {
-  const q = needle.trim();
-  if (!q || !text) return text;
-  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = String(text).split(new RegExp(`(${escaped})`, 'gi'));
-  return parts.length === 1
-    ? text
-    : parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <mark key={i} className="blog-mark">
-            {part}
-          </mark>
-        ) : (
-          part
-        ),
-      );
+const yearOf = (post) => post.date?.slice(0, 4) || '';
+
+/** The posts arrive newest first. */
+function inOrder(posts, order) {
+  if (order === 'oldest') return [...posts].reverse();
+  if (order === 'shortest') return [...posts].sort((a, b) => a.minutes - b.minutes);
+  return posts;
 }
 
 const FilterIcon = () => (
@@ -38,9 +33,89 @@ const FilterIcon = () => (
   </svg>
 );
 
+/** The words around a match that only the post's text has, so the row says why it is listed. */
+function excerpt(post, query, body) {
+  const q = query.trim().toLowerCase();
+  if (!q || !body) return null;
+  const shown = [post.title, post.description, ...post.tags].join(' ').toLowerCase();
+  const at = shown.includes(q) ? -1 : body.indexOf(q);
+  if (at < 0) return null;
+  const from = Math.max(0, at - 36);
+  const to = at + q.length + 48;
+  return `${from ? '…' : ''}${body.slice(from, to).trim()}${to < body.length ? '…' : ''}`;
+}
+
+function PostRow({ post, query, body }) {
+  const found = excerpt(post, query, body);
+  return (
+    <article className="post-row">
+      <a
+        href={routeHref(`blog/${post.slug}`)}
+        onClick={followRoute(`blog/${post.slug}`)}
+        className="post-row-link"
+      >
+        <span className="post-row-date">
+          <time dateTime={post.date || undefined}>{fmtShort(post.date)}</time>
+          <span className="post-row-read">{post.minutes} min read</span>
+        </span>
+        <span className="post-row-body">
+          <span className="post-row-title">
+            <Marked text={post.title} words={query} />
+          </span>
+          {post.description && (
+            <span className="post-row-desc">
+              <Marked text={post.description} words={query} />
+            </span>
+          )}
+          {found && (
+            <span className="post-row-found">
+              <Marked text={found} words={query} />
+            </span>
+          )}
+        </span>
+      </a>
+      {post.tags.length > 0 && (
+        <div className="post-tags">
+          {post.tags.map((t) => (
+            <ClickableTag key={t} onClick={(e) => goToTag(t, e)}>
+              {t}
+            </ClickableTag>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** One line of the filter menu: a label and its chips. */
+function FilterGroup({ label, options, isOn, onPick }) {
+  return (
+    <div className="blog-filter-group" role="group" aria-label={label}>
+      <span className="blog-filter-label" aria-hidden="true">
+        {label}
+      </span>
+      <div className="blog-filter-options">
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={`blog-chip${isOn(option) ? ' is-on' : ''}`}
+            aria-pressed={isOn(option)}
+            onClick={() => onPick(option)}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function PostList({ posts }) {
   const [query, setQuery] = useState('');
   const [activeTags, setActive] = useState([]);
+  const [year, setYear] = useState('');
+  const [order, setOrder] = useState(ORDERS[0]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
   const filterRef = useRef(null);
@@ -54,45 +129,38 @@ export default function PostList({ posts }) {
       .catch(() => {});
   };
 
-  useEffect(() => setActive(readUrlTags()), []);
+  const readUrl = () => {
+    setActive(readUrlTags());
+    setYear(readUrlYear());
+  };
+  useEffect(readUrl, []);
 
   // Reset to page 1 whenever filters change
   useEffect(() => {
     setPage(1);
-  }, [query, activeTags]);
+  }, [query, activeTags, year, order]);
 
-  // Close the dropdown on an outside tap/click or Escape, only while it is open.
-  useEffect(() => {
-    if (!filterOpen) return undefined;
-    const onOutside = (e) => {
-      if (filterRef.current && !filterRef.current.contains(e.target)) setFilterOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') setFilterOpen(false);
-    };
-    document.addEventListener('pointerdown', onOutside);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onOutside);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [filterOpen]);
+  const closeFilter = useCallback(() => setFilterOpen(false), []);
+  useDismiss(filterRef, filterOpen, closeFilter);
+  const menu = usePresence(filterOpen);
+  const [listRef, capture] = useFlip('.post-row');
 
-  // Reflect the active tags in the URL, and react to tag links elsewhere.
+  // Reflect the active tags and year in the URL, and react to tag links elsewhere.
   useEffect(() => {
-    const base = window.location.pathname;
-    const url = activeTags.length
-      ? base + '?tag=' + activeTags.map(encodeURIComponent).join(',')
-      : base;
+    const parts = [
+      activeTags.length && 'tag=' + activeTags.map(encodeURIComponent).join(','),
+      year && 'year=' + year,
+    ].filter(Boolean);
+    const url = window.location.pathname + (parts.length ? '?' + parts.join('&') : '');
     window.history.replaceState(window.history.state, '', url);
-  }, [activeTags]);
+  }, [activeTags, year]);
 
   useEffect(() => {
     // The list stays mounted for a moment while the page being opened loads;
     // by then the URL is that page's, and rewriting it here would drop its
     // query and fragment.
     const onPop = () => {
-      if (currentRoute() === 'blog') setActive(readUrlTags());
+      if (currentRoute() === 'blog') readUrl();
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -108,17 +176,39 @@ export default function PostList({ posts }) {
     return Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
   }, [posts]);
 
-  const toggleTag = (t) =>
-    setActive((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  const years = useMemo(
+    () => [...new Set(posts.map(yearOf).filter(Boolean))].sort().reverse(),
+    [posts],
+  );
 
-  // Titles, descriptions and tags are searchable at once; the posts' text
+  // Every change to the list goes through here, so the rows that stay glide.
+  const refine = (change) => {
+    capture();
+    change();
+  };
+  const toggleTag = (t) =>
+    refine(() =>
+      setActive((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t])),
+    );
+  const pickYear = (y) => refine(() => setYear((was) => (was === y ? '' : y)));
+  const reset = () =>
+    refine(() => {
+      setActive([]);
+      setYear('');
+      setOrder(ORDERS[0]);
+    });
+  const narrowed = activeTags.length + (year ? 1 : 0);
+
+  // Titles, descriptions, tags and dates are searchable at once; the posts' text
   // joins them when it arrives. Built once per post list, not per keystroke.
   const searchIndex = useMemo(
     () =>
       new Map(
         posts.map((p) => [
           p,
-          [p.title, p.description, p.tags.join(' ')].join(' ').toLowerCase() +
+          [p.title, p.description, p.tags.join(' '), p.date, fmtDate(p.date)]
+            .join(' ')
+            .toLowerCase() +
             ' ' +
             (bodies?.[p.slug] || ''),
         ]),
@@ -128,13 +218,13 @@ export default function PostList({ posts }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return posts.filter((p) => {
-      const tagOk = activeTags.every((t) => p.tags.includes(t));
-      if (!tagOk) return false;
-      if (!q) return true;
-      return searchIndex.get(p).includes(q);
+    const matching = posts.filter((p) => {
+      if (year && yearOf(p) !== year) return false;
+      if (!activeTags.every((t) => p.tags.includes(t))) return false;
+      return !q || searchIndex.get(p).includes(q);
     });
-  }, [posts, query, activeTags, searchIndex]);
+    return inOrder(matching, order);
+  }, [posts, query, activeTags, year, order, searchIndex]);
 
   const totalPages = Math.ceil(filtered.length / POSTS_PER_PAGE);
   const pagePosts = filtered.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
@@ -145,21 +235,28 @@ export default function PostList({ posts }) {
 
   return (
     <main className="blog-page">
-      <div className="blog-head">
-        <div className="blog-head-row">
-          <h1 className="blog-title">blog</h1>
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">blog</h1>
+          <p className="page-sub">notes on infra, tooling, and things i figure out</p>
+        </div>
+        <div className="blog-facts">
+          <span role="status">
+            {filtered.length < posts.length && `${filtered.length} of `}
+            {posts.length} {posts.length === 1 ? 'post' : 'posts'}
+          </span>
           <a className="blog-feed" href={feedHref()} title="follow the blog in a feed reader">
             rss
             <Icon name="arrow-up-right" className="icon-nudge is-out" />
           </a>
         </div>
-        <p className="blog-subtitle">notes on infra, tooling, and things i figure out</p>
-      </div>
+      </header>
 
-      <div className={`blog-toolbar${activeTags.length ? ' is-filtered' : ''}`}>
+      <div className="blog-toolbar">
         <SearchField
           value={query}
           onChange={(text) => {
+            capture();
             setQuery(text);
             loadBodies();
           }}
@@ -168,44 +265,45 @@ export default function PostList({ posts }) {
           placeholder="search posts..."
         />
 
-        {allTags.length > 0 && (
+        {posts.length > 1 && (
           <div ref={filterRef} className="blog-filter">
             <button
               type="button"
-              className={`blog-filter-toggle${activeTags.length ? ' is-on' : ''}`}
+              className={`blog-filter-toggle${narrowed ? ' is-on' : ''}`}
               aria-expanded={filterOpen}
               onClick={() => setFilterOpen((o) => !o)}
             >
               <FilterIcon />
-              tags{activeTags.length > 0 ? ` · ${activeTags.length}` : ''}
+              filter{narrowed > 0 ? ` · ${narrowed}` : ''}
             </button>
 
-            {filterOpen && (
-              <div className="blog-filter-menu">
-                <div className="blog-filter-options">
-                  {allTags.map((t) => {
-                    const on = activeTags.includes(t);
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        className={`blog-chip${on ? ' is-on' : ''}`}
-                        aria-pressed={on}
-                        onClick={() => toggleTag(t)}
-                      >
-                        {on && <Icon name="check" />}
-                        {t}
-                      </button>
-                    );
-                  })}
-                </div>
-                {activeTags.length > 0 && (
-                  <button
-                    type="button"
-                    className="blog-chip blog-filter-clear"
-                    onClick={() => setActive([])}
-                  >
-                    clear all
+            {menu && (
+              <div className="pop blog-filter-menu" data-state={menu}>
+                <FilterGroup
+                  label="order"
+                  options={ORDERS}
+                  isOn={(option) => option === order}
+                  onPick={(option) => refine(() => setOrder(option))}
+                />
+                {years.length > 1 && (
+                  <FilterGroup
+                    label="year"
+                    options={years}
+                    isOn={(option) => option === year}
+                    onPick={pickYear}
+                  />
+                )}
+                {allTags.length > 0 && (
+                  <FilterGroup
+                    label="tags"
+                    options={allTags}
+                    isOn={(option) => activeTags.includes(option)}
+                    onPick={toggleTag}
+                  />
+                )}
+                {(narrowed > 0 || order !== ORDERS[0]) && (
+                  <button type="button" className="blog-filter-clear" onClick={reset}>
+                    reset
                   </button>
                 )}
               </div>
@@ -214,8 +312,14 @@ export default function PostList({ posts }) {
         )}
       </div>
 
-      {activeTags.length > 0 && (
+      {narrowed > 0 && (
         <div className="blog-active-tags">
+          {year && (
+            <button type="button" className="blog-chip is-on" onClick={() => pickYear(year)}>
+              {year}
+              <Icon name="x" />
+            </button>
+          )}
           {activeTags.map((t) => (
             <button key={t} type="button" className="blog-chip is-on" onClick={() => toggleTag(t)}>
               {t}
@@ -225,43 +329,24 @@ export default function PostList({ posts }) {
         </div>
       )}
 
-      <p className="blog-count">
-        {filtered.length} {filtered.length === 1 ? 'post' : 'posts'}
-        {totalPages > 1 ? ` · page ${page} of ${totalPages}` : ''}
-      </p>
-
       {pagePosts.length === 0 ? (
-        <p className="blog-empty">no posts match.</p>
+        <p className="blog-empty">
+          no posts match.{' '}
+          <button
+            type="button"
+            className="blog-filter-clear"
+            onClick={() => {
+              setQuery('');
+              reset();
+            }}
+          >
+            show all
+          </button>
+        </p>
       ) : (
-        <div className="post-list">
+        <div ref={listRef}>
           {pagePosts.map((post) => (
-            <article key={post.slug} className="post-row">
-              <a
-                href={routeHref(`blog/${post.slug}`)}
-                onClick={followRoute(`blog/${post.slug}`)}
-                className="post-row-link"
-              >
-                <span className="post-row-head">
-                  <span className="post-row-title">{highlight(post.title, query)}</span>
-                  <span className="post-row-date">
-                    <time dateTime={post.date || undefined}>{fmtDate(post.date)}</time>
-                    <span className="post-row-read">{post.minutes} min</span>
-                  </span>
-                </span>
-                {post.description && (
-                  <span className="post-row-desc">{highlight(post.description, query)}</span>
-                )}
-              </a>
-              {post.tags.length > 0 && (
-                <div className="post-tags">
-                  {post.tags.map((t) => (
-                    <ClickableTag key={t} onClick={(e) => goToTag(t, e)}>
-                      {t}
-                    </ClickableTag>
-                  ))}
-                </div>
-              )}
-            </article>
+            <PostRow key={post.slug} post={post} query={query} body={bodies?.[post.slug]} />
           ))}
         </div>
       )}

@@ -33,6 +33,10 @@ const ICONS = {
   x: [['path', { d: 'M18 6 6 18M6 6l12 12' }]],
   minus: [['path', { d: 'M5 12h14' }]],
   square: [['rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }]],
+  copy: [
+    ['rect', { x: 9, y: 9, width: 12, height: 12, rx: 2 }],
+    ['path', { d: 'M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1' }],
+  ],
   check: [['path', { d: 'M20 6 9 17l-5-5' }]],
   terminal: [
     ['path', { d: 'm4 17 6-6-6-6' }],
@@ -45,6 +49,10 @@ const ICONS = {
   'git-commit': [
     ['circle', { cx: 12, cy: 12, r: 3 }],
     ['path', { d: 'M3 12h6M15 12h6' }],
+  ],
+  contact: [
+    ['path', { d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M22 11h-6' }],
+    ['circle', { cx: 9, cy: 7, r: 4 }],
   ],
   collapse: [['path', { d: 'm7 20 5-5 5 5M7 4l5 5 5-5' }]],
   expand: [['path', { d: 'm7 15 5 5 5-5M7 9l5-5 5 5' }]],

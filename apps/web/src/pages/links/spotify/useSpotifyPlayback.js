@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { playbackProgress } from './playbackClock.js';
 
 const POLL_MS = 10000;
 const FOCUS_REFRESH_MS = 2000;
 const LIBRARY_MS = 60000;
+// Stop running the clock on from a stale response after a connection failure.
+const STALE_MS = 15000;
 
+/**
+ * The Spotify data, polled. `readProgress()` is the playing track's position now,
+ * for whatever shows it to call on its own clock: keeping it in state here would
+ * render the whole card several times a second.
+ */
 export function useSpotifyPlayback(endpoint, seed) {
   const [data, setData] = useState(null);
-  const [progress, setProgress] = useState(0);
+  const sampleRef = useRef(null);
   const [loading, setLoading] = useState(Boolean(endpoint));
   const [error, setError] = useState(null);
   // Seed from the one-shot /site batch: it carries the library without playback,
@@ -29,6 +36,7 @@ export function useSpotifyPlayback(endpoint, seed) {
     let busy = false;
     let lastPollAt = -Infinity;
     let sample;
+    sampleRef.current = null;
     let library;
     let libraryAt = -Infinity;
     let failures = 0;
@@ -116,7 +124,7 @@ export function useSpotifyPlayback(endpoint, seed) {
           latency: result.playbackOnly ? Math.min(1000, (now - started) / 2) : 0,
         };
         setData({ ...library, status });
-        setProgress(playbackProgress(sample, now));
+        sampleRef.current = sample;
         setLoading(false);
         setError(null);
         failures = 0;
@@ -150,14 +158,6 @@ export function useSpotifyPlayback(endpoint, seed) {
       if (event?.type === 'focus' && performance.now() - lastPollAt < FOCUS_REFRESH_MS) return;
       void poll();
     }
-    // Stop extrapolating a stale response after a connection failure.
-    const clock = setInterval(() => {
-      if (!document.hidden && sample) {
-        setProgress(
-          playbackProgress(sample, Math.min(performance.now(), sample.receivedAt + 15000)),
-        );
-      }
-    }, 250);
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('focus', resume);
     window.addEventListener('online', resume);
@@ -183,7 +183,6 @@ export function useSpotifyPlayback(endpoint, seed) {
     return () => {
       disposed = true;
       clearTimeout(timer);
-      clearInterval(clock);
       controller?.abort();
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('focus', resume);
@@ -191,5 +190,11 @@ export function useSpotifyPlayback(endpoint, seed) {
     };
   }, [endpoint, generation, seedStatus]);
 
-  return { data, progress, loading, error };
+  const readProgress = useCallback(() => {
+    const sample = sampleRef.current;
+    if (!sample) return 0;
+    return playbackProgress(sample, Math.min(performance.now(), sample.receivedAt + STALE_MS));
+  }, []);
+
+  return { data, readProgress, loading, error };
 }

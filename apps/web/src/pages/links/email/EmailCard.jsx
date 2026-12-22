@@ -2,9 +2,9 @@ import './EmailCard.css';
 import React, { useCallback, useId, useRef, useState } from 'react';
 import { apiUrl } from '../../../lib/api.js';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
-import { BRAND_ICON } from '../brandIcons.js';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
+import { useDraft } from './useDraft.js';
 
 // Mirrors the API's own structural check closely enough to catch a typo before
 // a request is spent; the API stays the authority.
@@ -25,20 +25,27 @@ const FALLBACK = 'Couldn’t send that. Please use your mail app instead.';
 // maximum, to absorb transit time.
 const TOKEN_MIN_AGE_MS = 3500;
 const TOKEN_MAX_AGE_MS = 29 * 60 * 1000;
-const ENV = BRAND_ICON.email;
+
+// Gmail's M in its own five colours.
+const GMAIL_LOGO = (
+  <svg viewBox="52 42 88 66" aria-hidden="true" className="em-logo">
+    <path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6" />
+    <path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15" />
+    <path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2" />
+    <path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92" />
+    <path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2" />
+  </svg>
+);
 
 export const EmailCard = React.memo(function EmailCard({ address }) {
   const fromId = useId();
   const subjectId = useId();
   const to = address; // Links.jsx only mounts this card when config.email exists
-  const [from, setFrom] = useState('');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
+  const [{ from, subject, body }, change, saved] = useDraft();
   const [honeypot, setHoneypot] = useState('');
   const [status, setStatus] = useState(null); // { kind: 'error' | 'sent', text }
   const [sending, setSending] = useState(false);
-  const [copied, copyAddr] = useCopy(to);
-  const [collapsed, toggleCollapse] = useCollapsed('email_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('email'));
   const token = useRef(null);
 
   const minting = useRef(null);
@@ -78,7 +85,13 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
     if (!token.current) void mint();
   };
 
-  const mailto = `mailto:${to}${subject.trim() ? `?subject=${encodeURIComponent(subject.trim())}` : ''}`;
+  // What is already written goes along to the visitor's own mail app.
+  const fields = [
+    ['subject', subject.trim()],
+    ['body', body.trim()],
+  ].filter(([, value]) => value);
+  const query = fields.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+  const mailto = `mailto:${to}${query && `?${query}`}`;
 
   const send = async (e) => {
     e.preventDefault();
@@ -117,8 +130,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
       if (data.error === 'invalid_token') [response, data] = await submit();
       if (response.ok && data.ok) {
         setStatus({ kind: 'sent', text: 'Sent — I’ll reply to ' + from.trim() + '.' });
-        setSubject('');
-        setBody('');
+        change({ subject: '', body: '' });
       } else {
         setStatus({ kind: 'error', text: MESSAGES[data.error] || FALLBACK });
         void mint();
@@ -134,40 +146,36 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
   const initials = (to.split('@')[0] || 'me')[0].toUpperCase();
   return (
     <div className="em-card link-card">
-      {/* Header — email top bar */}
-      <div className="em-header link-card-header">
-        <a href={`mailto:${to}`} className="link-card-brand">
-          <svg viewBox="0 0 24 24" width={24} height={24} className="em-logo">
-            <path d={ENV} />
-          </svg>
-          <span className="em-wordmark link-card-title">Email</span>
-        </a>
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--em-blue)"
-            copied={copied}
-            onCopy={copyAddr}
-            copyTitle="Copy email address"
-            href={`mailto:${to}`}
-            openTitle="Open in your mail app"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
+      <CardHeader
+        id="email"
+        prefix="em"
+        label="Email"
+        href={`mailto:${to}`}
+        copy={to}
+        copyTitle="Copy email address"
+        logo={GMAIL_LOGO}
+      />
       {/* Body — compose window */}
-      <div data-card="email" className={`sc-body ${collapsed ? 'closed' : 'open'}`}>
-        <div className="em-compose-bar">New message</div>
+      <CardBody id="email" collapsed={collapsed}>
         <form
           onSubmit={send}
           onFocus={prepare}
           onPointerDown={prepare}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
+              event.currentTarget.requestSubmit();
+          }}
           className="em-form"
           toolname="send_contact_message"
           tooldescription="Send a direct email message to Hamed Ghasempour."
           noValidate
         >
+          <div className="em-bar">
+            <span>New message</span>
+            <span className="em-saved" aria-live="polite">
+              {saved && 'Draft saved'}
+            </span>
+          </div>
           <div className="em-row em-field-row">
             <label htmlFor={fromId} className="em-row-label">
               From
@@ -181,7 +189,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
               inputMode="email"
               placeholder="your@email.com"
               toolparamdescription="Sender email address for receiving a reply."
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => change({ from: e.target.value })}
               className="em-row-field"
               required
             />
@@ -204,7 +212,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
               value={subject}
               placeholder="What’s on your mind?"
               toolparamdescription="Optional short subject line for the message."
-              onChange={(e) => setSubject(e.target.value)}
+              onChange={(e) => change({ subject: e.target.value })}
               className="em-row-field"
             />
           </div>
@@ -229,44 +237,49 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
               placeholder="Write your message…"
               aria-label="Message"
               toolparamdescription="Body text of the message to send (at least 10 characters)."
-              rows={4}
+              rows={5}
               maxLength={5000}
               required
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => change({ body: e.target.value })}
               className="em-row-field em-body-field"
             />
           </div>
           <div className="em-actions">
-            <button type="submit" disabled={sending} className="em-send">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                width="15"
-                height="15"
-              >
-                <line x1="22" y1="2" x2="11" y2="13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
+            <button type="submit" disabled={sending} className="em-send" title="Send (Ctrl+Enter)">
               {sending ? 'Sending…' : 'Send'}
             </button>
             <a href={mailto} className="em-mailto">
               or open in your mail app
             </a>
-            {status && (
-              <span
-                role="status"
-                className={`em-status ${status.kind === 'error' ? 'is-error' : 'is-sent'}`}
+            <button
+              type="button"
+              className="em-discard"
+              title="Discard draft"
+              aria-label="Discard draft"
+              disabled={sending || !(from || subject || body)}
+              onClick={() => {
+                change({ from: '', subject: '', body: '' });
+                setStatus(null);
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="currentColor"
+                aria-hidden="true"
               >
-                {status.text}
-              </span>
-            )}
+                <path d="M7 21a2 2 0 0 1-2-2V6H4V4h5V3h6v1h5v2h-1v13a2 2 0 0 1-2 2zM17 6H7v13h10zM9 17h2V8H9zm4 0h2V8h-2z" />
+              </svg>
+            </button>
           </div>
+          {status && (
+            <p role="status" className={`em-snack${status.kind === 'error' ? ' is-error' : ''}`}>
+              {status.text}
+            </p>
+          )}
         </form>
-      </div>
+      </CardBody>
     </div>
   );
 });

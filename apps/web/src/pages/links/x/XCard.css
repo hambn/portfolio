@@ -3,14 +3,11 @@
   --x-bgHead: #000000;
   --x-panel: #16181c;
   --x-border: #2f3336;
-  --x-div: #16181c;
   --x-blue: #1d9bf0;
-  --x-blueH: #1a8cd8;
   --x-text: #e7e9ea;
   --x-muted: #71767b;
-  --x-faint: #6e767d;
   /* X ships the Chirp family; fall back to the same system stack it does. */
-  --x-avatar: 112px;
+  --x-avatar: 92px;
   font-family:
     'Chirp',
     Chirp,
@@ -29,12 +26,15 @@
   background: var(--x-bgHead);
   border-bottom: 1px solid var(--x-border);
 }
-.x-logo {
-  fill: var(--x-text);
+.x-brand > svg {
+  color: var(--x-text);
 }
 
 /* Banner ------------------------------------------------------------------ */
+/* Takes up whatever height a taller neighbour leaves over. */
 .x-banner-wrap {
+  display: flex;
+  flex: 1;
   background: var(--x-panel);
 }
 /* height: auto lets aspect-ratio win over the height="500" attribute, which
@@ -43,6 +43,7 @@
   display: block;
   width: 100%;
   height: auto;
+  min-width: 0;
   aspect-ratio: 3 / 1;
   object-fit: cover;
 }
@@ -52,7 +53,7 @@
 
 /* Avatar + follow --------------------------------------------------------- */
 .x-profile {
-  padding: 0 16px 12px;
+  padding: 0 18px 18px;
 }
 .x-actions-row {
   display: flex;
@@ -169,7 +170,7 @@
 .x-profile-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: 4px 18px;
   margin-top: 12px;
   font-size: 15px;
   line-height: 20px;
@@ -202,13 +203,4 @@
   color: var(--x-text);
   font-weight: 700;
   letter-spacing: 0;
-}
-
-@container (max-width: 480px) {
-  .x-card {
-    --x-avatar: 80px;
-  }
-  .x-profile {
-    padding: 0 12px 12px;
-  }
 }

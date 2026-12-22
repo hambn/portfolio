@@ -1,7 +1,9 @@
 // Keys.jsx — keyboard navigation, and the footer button and panel that list it.
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { useDismiss } from '../hooks/useDismiss.js';
+import { usePresence } from '../hooks/usePresence.js';
 import { navigate } from '../lib/router.js';
-import { toggleTheme } from './Nav.jsx';
+import { cyclePalette, toggleTheme } from '../lib/theme.js';
 import { warmLightPages } from '../pages/index.js';
 
 const Palette = lazy(() => import('./Palette.jsx'));
@@ -11,19 +13,36 @@ const Terminal = lazy(() => import('./Terminal.jsx'));
 const GO = { h: 'home', p: 'projects', b: 'blog', l: 'links', r: 'resume' };
 const GO_WINDOW = 1200; // ms the `g` prefix stays armed
 
-const ROWS = [
-  ...Object.entries(GO).map(([key, page]) => ({ keys: ['g', key], label: page })),
-  { keys: ['ctrl', 'k'], label: 'command palette' },
-  { keys: ['`'], label: 'interactive shell' },
-  { keys: ['j', 'k'], label: 'next / previous row' },
-  { keys: ['/'], label: 'search posts / repos' },
-  { keys: ['[', ']'], label: 'older / newer post' },
-  { keys: ['t'], label: 'toggle theme' },
-  { keys: ['?'], label: 'this list' },
+const GROUPS = [
+  ['go to', Object.entries(GO).map(([key, page]) => ({ keys: ['g', key], label: page }))],
+  [
+    'open',
+    [
+      { keys: ['ctrl', 'k'], label: 'command palette' },
+      { keys: ['`'], label: 'shell' },
+      { keys: ['/'], label: 'search' },
+      { keys: ['?'], label: 'this list' },
+    ],
+  ],
+  [
+    'on a page',
+    [
+      { keys: ['j', 'k'], label: 'next, previous row' },
+      { keys: ['1', '9'], label: 'links card by number', range: true },
+      { keys: ['[', ']'], label: 'older, newer post' },
+    ],
+  ],
+  [
+    'look',
+    [
+      { keys: ['t'], label: 'light or dark' },
+      { keys: ['c'], label: 'next color scheme' },
+    ],
+  ],
 ];
 
 // What `j` and `k` step through: the rows of a list, on whichever page has one.
-const ROWS_OF_A_PAGE = '.post-row-link, .project-card-name a, .recent-posts a';
+const ROWS_OF_A_PAGE = '.post-row-link, .project-name a, .home-list a';
 
 /** Move focus `by` rows down the page's list; Enter then opens the row. */
 function stepRow(by) {
@@ -80,10 +99,7 @@ export default function Keys() {
         setTermState((cur) => (cur === 'open' ? 'minimized' : cur));
         return setPalette((was) => !was);
       }
-      if (event.key === 'Escape') {
-        setPalette(false);
-        return setOpen(false);
-      }
+      if (event.key === 'Escape') return setPalette(false);
       if (typing(event.target)) return undefined;
 
       const key = event.key.toLowerCase();
@@ -110,6 +126,7 @@ export default function Keys() {
         setOpen(false);
         setPalette(true);
       } else if (key === 't') toggleTheme();
+      else if (key === 'c') cyclePalette();
       else if (key === 'j') stepRow(1);
       else if (key === 'k') stepRow(-1);
       // a link that names this key as its hotkey (the post steps in BlogPost)
@@ -121,6 +138,9 @@ export default function Keys() {
         setOpen(false);
         focusSearch();
       }
+      // a links card, by its place in the page's jump bar
+      else if (key >= '1' && key <= '9')
+        document.querySelectorAll('.links-jump-item[data-svc]')[key - 1]?.click();
       return undefined;
     };
     const onPalette = () => {
@@ -142,15 +162,10 @@ export default function Keys() {
     };
   }, []);
 
-  // An open panel closes on a press anywhere outside it.
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (event) => {
-      if (!wrapRef.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(wrapRef, open, close);
+  const panelState = usePresence(open);
+  const paletteState = usePresence(palette, 140);
 
   return (
     <React.Fragment>
@@ -164,26 +179,40 @@ export default function Keys() {
         >
           <kbd>?</kbd> keys
         </button>
-        {open && (
-          <div className="keys-panel" id="keys-panel" role="group" aria-label="keyboard shortcuts">
-            <dl>
-              {ROWS.map(({ keys, label }) => (
-                <div key={label}>
-                  <dt>
-                    {keys.map((k) => (
-                      <kbd key={k}>{k}</kbd>
-                    ))}
-                  </dt>
-                  <dd>{label}</dd>
-                </div>
-              ))}
-            </dl>
+        {panelState && (
+          <div
+            className="pop keys-panel"
+            id="keys-panel"
+            data-state={panelState}
+            role="group"
+            aria-label="keyboard shortcuts"
+          >
+            {GROUPS.map(([title, rows]) => (
+              <section key={title}>
+                <h2>{title}</h2>
+                <dl>
+                  {rows.map(({ keys, label, range }) => (
+                    <div key={label}>
+                      <dt>
+                        {keys.map((k, i) => (
+                          <React.Fragment key={k}>
+                            {range && i > 0 && '–'}
+                            <kbd>{k}</kbd>
+                          </React.Fragment>
+                        ))}
+                      </dt>
+                      <dd>{label}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
           </div>
         )}
       </div>
-      {palette && (
+      {paletteState && (
         <Suspense fallback={null}>
-          <Palette go={GO} onClose={() => setPalette(false)} />
+          <Palette go={GO} state={paletteState} onClose={() => setPalette(false)} />
         </Suspense>
       )}
       {termState !== 'closed' && (

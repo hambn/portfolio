@@ -1,23 +1,22 @@
 import { mediaUrl } from '../../../lib/api.js';
 import { EXTERNAL } from '../../../lib/external.js';
+// DM Sans stands in for Steam's own Motiva Sans.
+import '../link-fonts.css';
 import './SteamCard.css';
 import React, { useState } from 'react';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
 import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 
-// Steam serves one fixed size per artwork slug, so these are the real pixel
-// dimensions of every header.jpg / library_hero.jpg. CSS still decides how big
-// they're drawn — the attributes only hand the browser an aspect ratio up
-// front, so lazily-loaded art doesn't reflow the card when it arrives.
+// The real pixel size of every header.jpg. CSS still decides how big it is
+// drawn: the attributes only hand the browser an aspect ratio up front, so
+// lazily-loaded art doesn't reflow the card when it arrives.
 const HEADER_W = 460;
 const HEADER_H = 215;
-const HERO_W = 1920;
-const HERO_H = 620;
 
 const storeUrl = (appid) => `https://store.steampowered.com/app/${appid}`;
 
@@ -49,23 +48,17 @@ function recentTotal(games) {
 
 function StGameRow({ game }) {
   const total = game.playtime_total_hours ?? game.playtime_hours;
+  const [failed, setFailed] = useState(false);
   return (
     <a href={storeUrl(game.appid)} {...EXTERNAL} className="st-game-row">
-      {game.images?.hero && (
-        <LazyImage
-          src={mediaUrl(game.images.hero)}
-          alt=""
-          aria-hidden="true"
-          className="st-game-bg"
-        />
-      )}
-      {game.images?.header ? (
+      {game.images?.header && !failed ? (
         <LazyImage
           src={mediaUrl(game.images.header)}
           alt={game.name}
           width={HEADER_W}
           height={HEADER_H}
           className="st-game-art"
+          onError={() => setFailed(true)}
         />
       ) : (
         <div className="st-game-art-empty">
@@ -99,165 +92,128 @@ function StSection({ title, detail, children }) {
   );
 }
 
+// Steam's own "Favorite Game" box: the game's capsule, its name, and the hours
+// as one big figure.
 function StFavorite({ game }) {
-  const href = storeUrl(game.appid);
   const hours = game.playtime_hours ?? game.playtime_total_hours;
+  const [failed, setFailed] = useState(false);
   return (
-    <div className="st-favorite">
-      {(game.images?.hero || game.images?.header) && (
-        <a href={href} {...EXTERNAL} className="st-hero-link" aria-label={game.name}>
-          <LazyImage
-            className="st-hero-img"
-            src={mediaUrl(game.images.hero || game.images.header)}
-            alt=""
-            width={game.images.hero ? HERO_W : HEADER_W}
-            height={game.images.hero ? HERO_H : HEADER_H}
-          />
-        </a>
-      )}
-      <div className="st-favorite-body">
-        {game.images?.header && (
-          // A thumbnail shortcut to the same page as the game-name link next to
-          // it. Hidden from assistive tech (and from tab order, so focus can't
-          // land on a nameless link) rather than given a duplicate name.
-          <a
-            href={href}
-            {...EXTERNAL}
-            className="st-favorite-thumb"
-            aria-hidden="true"
-            tabIndex={-1}
-          >
-            <LazyImage
-              src={mediaUrl(game.images.header)}
-              alt=""
-              width={HEADER_W}
-              height={HEADER_H}
-              className="st-favorite-thumb-img"
-            />
-          </a>
-        )}
-        <div className="st-favorite-title">
-          <a href={href} {...EXTERNAL} className="st-favorite-name">
-            {game.name}
-          </a>
-        </div>
-        {hours != null && (
-          <div className="st-favorite-hours">
-            <span className="st-hours-value">
-              {Number(hours).toLocaleString('en-US', { maximumFractionDigits: 1 })}
-            </span>
-            <span className="st-hours-label">Hours played</span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// The banner for the game being played right now. Steam sends either the full
-// game or, when it knows nothing more, just its name.
-function StNowPlaying({ game }) {
-  const current = typeof game === 'string' ? { name: game } : game;
-  return (
-    <div className="st-now">
-      {current.images?.hero && (
-        <img
-          src={mediaUrl(current.images.hero)}
+    <a href={storeUrl(game.appid)} {...EXTERNAL} className="st-favorite">
+      {game.images?.header && !failed && (
+        <LazyImage
+          className="st-favorite-art"
+          src={mediaUrl(game.images.header)}
           alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          className="st-now-bg"
+          width={HEADER_W}
+          height={HEADER_H}
+          onError={() => setFailed(true)}
         />
       )}
-      <div className="st-now-shade" />
-      <div className="st-now-body">
-        <span className="st-now-dot" />
-        {current.images?.header && current.appid && (
-          <a href={storeUrl(current.appid)} {...EXTERNAL} className="st-now-art-link">
-            <img
-              src={mediaUrl(current.images.header)}
-              alt={current.name}
-              width={HEADER_W}
-              height={HEADER_H}
-              loading="lazy"
-              decoding="async"
-              className="st-now-art"
-            />
-          </a>
+      <span className="st-favorite-body">
+        <span className="st-favorite-name">{game.name}</span>
+        {hours != null && (
+          <span className="st-favorite-hours">
+            <span className="st-hours-value">
+              {Number(hours).toLocaleString('en-US', { maximumFractionDigits: 1 })}
+            </span>{' '}
+            hours played
+          </span>
         )}
-        <div>
-          <div className="st-now-label">now playing</div>
-          <div className="st-now-name">{current.name}</div>
-        </div>
-      </div>
-    </div>
+      </span>
+    </a>
   );
 }
 
-// Avatar, name and presence, with the level and the profile button beside them.
-function StProfile({ data, profileUrl }) {
-  const inGame = Boolean(data.currentGame);
-  const online = inGame || (data.status || '').toLowerCase() === 'online';
-  const status = inGame ? 'ingame' : online ? 'online' : 'offline';
+// The ring around a level takes the colour Steam gives that ten.
+const LEVEL_RING = [
+  '#9b9b9b',
+  '#c02942',
+  '#d95b43',
+  '#fecc23',
+  '#467a3c',
+  '#4e8ddb',
+  '#7652c9',
+  '#c252c9',
+  '#8f4a6d',
+  '#997c52',
+];
+const levelRing = (level) => LEVEL_RING[Math.floor((level % 100) / 10)] || LEVEL_RING[0];
+
+// The picture behind the profile, as Steam puts one behind its own: the game
+// being played, or the favourite.
+function StBackdrop({ src }) {
+  const [failed, setFailed] = useState(null);
+  if (!src || src === failed) return null;
   return (
-    <div className="st-profile" data-status={status}>
+    <LazyImage
+      className="st-backdrop"
+      src={src}
+      alt=""
+      aria-hidden="true"
+      onError={() => setFailed(src)}
+    />
+  );
+}
+
+function presence(data) {
+  if (data.currentGame) return { status: 'ingame', label: 'Currently In-Game' };
+  const state = data.status || 'Offline';
+  return {
+    status: state.toLowerCase() === 'offline' ? 'offline' : 'online',
+    label: `Currently ${state}`,
+  };
+}
+
+// Avatar, name and level.
+function StProfile({ data, profileUrl }) {
+  return (
+    <div className="st-profile">
       {data.avatar?.large ? (
         <a
           href={profileUrl}
           {...EXTERNAL}
           className="st-avatar-link"
-          aria-label={`${data.displayName} on Steam`}
+          aria-label={`${data.displayName}’s avatar on Steam`}
         >
           <LazyImage
             src={mediaUrl(data.avatar.large)}
             alt=""
-            width={88}
-            height={88}
+            width={112}
+            height={112}
             className="st-avatar"
           />
         </a>
       ) : (
-        <div className="st-avatar-empty">
-          <StIcon size={24} />
+        <div className="st-avatar st-avatar-empty">
+          <StIcon size={28} />
         </div>
       )}
 
       <div className="st-profile-main">
-        <div className="st-name-row">
-          {/* Named for the service as well as the person, so it reads apart
-              from the other cards' profile links that carry the same handle. */}
-          <a
-            href={profileUrl}
-            {...EXTERNAL}
-            className="st-name"
-            aria-label={`${data.displayName} on Steam`}
-          >
-            {data.displayName}
-          </a>
-          <span className="st-presence">
-            <span className="st-presence-dot" />
-            {inGame ? 'In-Game' : data.status || 'offline'}
+        {/* Named for the service as well as the person, so it reads apart
+            from the other cards' profile links that carry the same handle. */}
+        <a
+          href={profileUrl}
+          {...EXTERNAL}
+          className="st-name"
+          aria-label={`${data.displayName} on Steam`}
+        >
+          {data.displayName}
+        </a>
+        {data.memberSince && (
+          <span className="st-member-since">
+            Member since {new Date(data.memberSince).getFullYear()}
           </span>
-        </div>
-        <div className="st-meta">
-          {data.totalGames != null && (
-            <span className="st-games">
-              <span className="st-games-count">{data.totalGames}</span> games
-            </span>
-          )}
-          {data.memberSince && (
-            <span className="st-member-since">
-              Member since {new Date(data.memberSince).getFullYear()}
-            </span>
-          )}
-        </div>
+        )}
       </div>
 
       <div className="st-profile-side">
         {data.level != null && (
           <span className="st-level">
-            Level <span className="st-level-badge">{data.level}</span>
+            Level{' '}
+            <span className="st-level-badge" style={{ borderColor: levelRing(data.level) }}>
+              {data.level}
+            </span>
           </span>
         )}
         {/* The label has to contain the visible "View profile" text —
@@ -268,10 +224,45 @@ function StProfile({ data, profileUrl }) {
           aria-label="View profile on Steam"
           className="st-open-btn"
         >
-          <StIcon size={14} />
-          <span className="st-open-label">View profile</span>
+          View profile
         </a>
       </div>
+    </div>
+  );
+}
+
+// The column Steam keeps on the right: what they are doing, then the counts.
+// Steam sends either the full game or, when it knows nothing more, its name.
+function StAside({ data, profileUrl }) {
+  const { status, label } = presence(data);
+  const game = typeof data.currentGame === 'string' ? { name: data.currentGame } : data.currentGame;
+  return (
+    <div className="st-aside" data-status={status}>
+      <div className="st-now">
+        <div className="st-now-label">{label}</div>
+        {game &&
+          (game.appid ? (
+            <a href={storeUrl(game.appid)} {...EXTERNAL} className="st-now-game">
+              {game.images?.header && (
+                <LazyImage
+                  src={mediaUrl(game.images.header)}
+                  alt=""
+                  width={HEADER_W}
+                  height={HEADER_H}
+                  className="st-now-art"
+                />
+              )}
+              <span>{game.name}</span>
+            </a>
+          ) : (
+            <span className="st-now-game">{game.name}</span>
+          ))}
+      </div>
+      {data.totalGames != null && (
+        <a href={`${profileUrl.replace(/\/$/, '')}/games/`} {...EXTERNAL} className="st-count">
+          Games <span>{data.totalGames}</span>
+        </a>
+      )}
     </div>
   );
 }
@@ -292,13 +283,12 @@ function StSimpleCard({ href, handle }) {
 
 export const SteamCard = React.memo(function SteamCard({ handle, url, apiEndpoint }) {
   const [data, setData] = useState(null);
-  const [collapsed, toggleCollapse] = useCollapsed('st_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('st'));
   const profileUrl =
     data?.profileUrl ||
     url ||
     (handle ? `https://steamcommunity.com/id/${handle}/` : 'https://steamcommunity.com');
-  const [copied, copyLink] = useCopy(profileUrl);
-  const { loading, error } = usePolledJSON(
+  const { error } = usePolledJSON(
     collapsed ? null : apiEndpoint,
     60000,
     setData,
@@ -309,61 +299,42 @@ export const SteamCard = React.memo(function SteamCard({ handle, url, apiEndpoin
 
   return (
     <div className="st-card link-card">
-      <div className="st-header link-card-header">
-        <a href={profileUrl} {...EXTERNAL} className="st-brand link-card-brand">
-          <StIcon size={24} />
-          <span className="st-wordmark link-card-title">Steam</span>
-        </a>
+      <CardHeader id="st" label="Steam" href={profileUrl} />
 
-        {loading && !data && <span className="st-loading">loading…</span>}
-
-        <div className="link-card-spacer" />
-
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--st-blue)"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy Steam profile link"
-            href={profileUrl}
-            openTitle="Open in Steam"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
-
-      <div
-        data-card="st"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardBody id="st" collapsed={collapsed}>
         {!data && (
           <p className={`st-status${!error ? ' is-pending' : ''}`} role="status">
             {error ? 'Profile unavailable. You can still open Steam.' : 'Loading profile…'}
           </p>
         )}
-        {data && <StProfile data={data} profileUrl={profileUrl} />}
-        {data?.currentGame && <StNowPlaying game={data.currentGame} />}
         {data && (
-          <div className="st-sections">
-            {data.recentActivity?.length > 0 && (
-              <StSection title="Recent activity" detail={recentTotal(data.recentActivity)}>
-                <div className="st-recent">
-                  {data.recentActivity.map((game, i) => (
-                    <StGameRow key={game.appid || i} game={game} />
-                  ))}
-                </div>
-              </StSection>
-            )}
-            {data.favoriteGame && (
-              <StSection title="Favorite game">
-                <StFavorite game={data.favoriteGame} />
-              </StSection>
-            )}
+          <div className="st-page">
+            <StBackdrop
+              src={mediaUrl(data.currentGame?.images?.hero || data.favoriteGame?.images?.hero)}
+            />
+            <StProfile data={data} profileUrl={profileUrl} />
+            <div className="st-columns">
+              <StAside data={data} profileUrl={profileUrl} />
+              <div className="st-sections">
+                {data.favoriteGame && (
+                  <StSection title="Favorite Game">
+                    <StFavorite game={data.favoriteGame} />
+                  </StSection>
+                )}
+                {data.recentActivity?.length > 0 && (
+                  <StSection title="Recent Activity" detail={recentTotal(data.recentActivity)}>
+                    <div className="st-recent">
+                      {data.recentActivity.map((game, i) => (
+                        <StGameRow key={game.appid || i} game={game} />
+                      ))}
+                    </div>
+                  </StSection>
+                )}
+              </div>
+            </div>
           </div>
         )}
-      </div>
+      </CardBody>
     </div>
   );
 });

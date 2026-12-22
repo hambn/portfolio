@@ -1,10 +1,19 @@
 .tg-card {
-  --tg-panel: #1e1e1e;
+  /* The four colours of Telegram's default chat background. By day they are the
+     wallpaper; by night they show only through the pattern drawn on it. */
+  --tg-colours:
+    radial-gradient(at 0 0, #dbddbb, #dbddbb00 62%),
+    radial-gradient(at 100% 0, #6ba587, #6ba58700 62%),
+    radial-gradient(at 0 100%, #88b884, #88b88400 62%), #d5d88d;
+  --tg-panel: #212121;
   --tg-text: #fff;
-  --tg-muted: #828282;
-  --tg-accent: #1c93e3;
-  --tg-wallpaper: #0f1712;
-  --tg-pattern: #42634a;
+  --tg-muted: #aaaaaa;
+  --tg-accent: #3390ec;
+  --tg-button: #1a78c9;
+  --tg-wallpaper: #0f0f0f;
+  --tg-pattern: var(--tg-colours);
+  --tg-pattern-strength: 0.45;
+  --tg-divider: #ffffff14;
   color: var(--tg-text);
   background: var(--tg-panel);
   font-family: 'Roboto Variable', Roboto, sans-serif;
@@ -15,9 +24,12 @@
   --tg-panel: #fff;
   --tg-text: #222;
   --tg-muted: #707579;
-  --tg-accent: #2481cc;
-  --tg-wallpaper: #d6e3c6;
-  --tg-pattern: #70966b;
+  --tg-accent: #2076b9;
+  --tg-button: #2076b9;
+  --tg-wallpaper: var(--tg-colours);
+  --tg-pattern: #3f6b45;
+  --tg-pattern-strength: 0.28;
+  --tg-divider: #0000001a;
   color-scheme: light;
 }
 .tg-header {
@@ -29,7 +41,10 @@
 .tg-wallpaper {
   position: relative;
   isolation: isolate;
-  padding: 24px 16px;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px 20px;
   background: var(--tg-wallpaper);
 }
 .tg-wallpaper::before {
@@ -38,13 +53,16 @@
   inset: 0;
   z-index: -1;
   background: var(--tg-pattern);
-  opacity: 0.35;
-  mask: url('/assets/telegram/pattern.svg') center / 420px repeat;
+  opacity: var(--tg-pattern-strength);
+  /* A bitmap: the same drawing as a vector was some thirty times the work to
+     paint, again and again as a phone scrolls it past. */
+  mask: url('/assets/telegram/pattern.webp') center / 420px repeat;
 }
 .tg-profile {
-  max-width: 400px;
-  margin: 0 auto;
-  padding: 32px 16px 28px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 300px;
+  padding: 26px 20px 22px;
   border-radius: 16px;
   background: var(--tg-panel);
   text-align: center;
@@ -53,9 +71,9 @@
 }
 .tg-avatar {
   display: block;
-  width: 108px;
-  height: 108px;
-  margin: 0 auto 16px;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 14px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -67,47 +85,52 @@
 .tg-name {
   margin: 0;
   font:
-    700 26px/32px 'Roboto Variable',
+    700 21px/27px 'Roboto Variable',
     Roboto,
     sans-serif;
   letter-spacing: 0;
   color: var(--tg-text);
 }
 .tg-username {
-  margin-top: 6px;
-  font-size: 15px;
+  min-height: 24px;
+  margin-top: 1px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  font-size: 14px;
   line-height: 18px;
   color: var(--tg-muted);
 }
 .tg-description {
   margin: 10px 0 0;
-  font-size: 16px;
-  line-height: 25px;
+  font-size: 15px;
+  line-height: 21px;
   white-space: pre-line;
   color: var(--tg-text);
 }
 .tg-message {
-  display: inline-block;
-  margin-top: 24px;
-  padding: 13px 24px;
-  border-radius: 24px;
-  background: var(--tg-accent);
+  display: block;
+  margin-top: 20px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  background: var(--tg-button);
   color: #fff;
-  font-size: 14px;
-  line-height: 18px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
   text-decoration: none;
+  transition: background-color 0.15s;
 }
-.tg-message:hover {
-  background: #1a83ca;
-  color: #fff;
-}
-.tg-contact {
-  margin: 24px 0 0;
-  color: var(--tg-muted);
-  font-size: 14px;
-  line-height: 16px;
+@media (hover: hover) {
+  .tg-message:hover {
+    background: #17669f;
+  }
+  .tg-username:hover {
+    color: var(--tg-accent);
+  }
 }
 .tg-status {
   margin: 16px 0 0;
@@ -118,23 +141,49 @@
   outline: 2px solid var(--tg-accent);
   outline-offset: 4px;
 }
-@container (max-width: 360px) {
-  .tg-wallpaper {
-    padding: 16px 10px;
-  }
-  .tg-profile {
-    padding: 24px 12px;
-  }
-  .tg-avatar {
-    width: 84px;
-    height: 84px;
-  }
-  .tg-name {
-    font-size: 22px;
-    line-height: 28px;
-  }
+.tg-composer {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--tg-divider);
+  background: var(--tg-panel);
 }
-
+.tg-composer input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 4px 0 18px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--tg-text);
+  font-family: inherit;
+  font-size: 16px;
+}
+.tg-composer input::placeholder {
+  color: var(--tg-muted);
+  opacity: 1;
+}
+.tg-composer:focus-within {
+  border-top-color: var(--tg-accent);
+}
+.tg-composer button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tg-muted);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.tg-composer button.is-ready {
+  color: var(--tg-accent);
+}
+.tg-card .tg-composer button:focus-visible {
+  outline-offset: -4px;
+}
 /* Wordmark — Telegram pairs the blue glyph with plain-text medium Roboto. */
 .tg-card .link-card-title {
   color: var(--tg-text);

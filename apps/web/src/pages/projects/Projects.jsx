@@ -14,6 +14,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { GIT_HOSTS, featuredProjects, projectAccounts } from '@portfolio/shared/projects';
 import { PortfolioData } from '../../lib/data.js';
 import { useContent } from '../../hooks/useContent.js';
+import { useFlip } from '../../hooks/useFlip.js';
+import { ago } from '../../lib/ago.js';
 import { ensureCards, ensureProjects, useSiteCard } from '../../lib/siteFeed.js';
 import { storage } from '../../lib/storage.js';
 import Icon from '../../components/Icon.jsx';
@@ -26,15 +28,6 @@ import { EXTERNAL } from '../../lib/external.js';
 const STORAGE_KEY = 'projects:v1';
 const DIRECT_TTL_MS = 3600 * 1000;
 
-const monthYear = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-const formatted = (format, iso) => {
-  const time = Date.parse(iso || '');
-  return Number.isNaN(time) ? null : format.format(time);
-};
 const hostname = (url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -74,7 +67,7 @@ function view(content, answer) {
 const HOST_ORDER = Object.keys(GIT_HOSTS);
 const sameAccount = (a, b) => a.host === b.host && a.username === b.username;
 const SORTS = [
-  { id: 'interest', label: 'default' },
+  { id: 'interest', label: 'top' },
   { id: 'pushed', label: 'updated' },
 ];
 const sortRepos = (repos, sort) => {
@@ -107,67 +100,121 @@ function merge(data, last) {
   };
 }
 
-function ProjectCard({ project, featured = false }) {
-  const pushed = formatted(monthYear, project.pushedAt);
-  const site = project.homepage && project.homepage !== project.repo ? project.homepage : null;
+const hostLabel = (host) => GIT_HOSTS[host]?.label.toLowerCase() || host;
+const langColor = (name) => ({ background: LANG_COLORS[name] || '#888' });
+/** The project's own site; a homepage on the git host itself says nothing new. */
+const websiteOf = ({ homepage, repo }) =>
+  homepage && hostname(homepage) !== hostname(repo) ? homepage : null;
+
+/** The description, unless it only says the repository's name again. */
+const descriptionOf = ({ name, description }) => {
+  const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return description && plain(description) !== plain(name) ? description : null;
+};
+
+/** Language, flags and last push: the facts both layouts end with. */
+function Facts({ project }) {
+  return (
+    <>
+      {project.archived && <span className="project-flag">archived</span>}
+      {project.fork && <span className="project-flag">fork</span>}
+      {project.language && (
+        <span className="project-lang">
+          <span className="project-dot" style={langColor(project.language)} />
+          {project.language}
+        </span>
+      )}
+      {project.pushedAt && (
+        <time className="project-pushed" dateTime={project.pushedAt}>
+          {ago(project.pushedAt)}
+        </time>
+      )}
+    </>
+  );
+}
+
+function FeaturedCard({ project }) {
+  const site = websiteOf(project);
   // The title goes to the repository; a manual project without one goes to its site.
   const primary = project.repo || site;
+  const description = descriptionOf(project);
   return (
-    <li className={featured ? 'project-card project-card--featured' : 'project-card'}>
-      <div className="project-card-head">
-        <h3 className="project-card-name">
-          {primary ? (
-            <a href={primary} {...EXTERNAL}>
-              {project.name}
-            </a>
-          ) : (
-            project.name
-          )}
-        </h3>
-      </div>
-
-      {project.description && <p className="project-card-desc">{project.description}</p>}
-
-      {featured && project.topics.length > 0 && (
-        <ul className="project-card-topics" aria-label="topics">
-          {project.topics.map((topic) => (
-            <li key={topic}>{topic}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="project-card-foot">
-        {project.language && (
-          <span className="project-card-lang">
-            <span
-              className="project-card-dot"
-              style={{ background: LANG_COLORS[project.language] || '#888' }}
-            />
-            {project.language}
-          </span>
+    <li className="project-card">
+      <h3 className="project-name">
+        {primary ? (
+          <a href={primary} {...EXTERNAL}>
+            {project.name}
+            <Icon name="arrow-up-right" className="icon-nudge is-out" />
+          </a>
+        ) : (
+          project.name
         )}
-        {project.archived && <span className="project-card-flag">archived</span>}
-        {project.fork && <span className="project-card-flag">fork</span>}
-        {pushed && <span className="project-card-pushed">{pushed}</span>}
+      </h3>
+      {description && <p className="project-desc">{description}</p>}
+      <div className="project-foot">
+        <Facts project={project} />
       </div>
-
-      {(site || (featured && project.repo)) && (
-        <div className="project-card-links">
+      {(site || project.repo) && (
+        <div className="project-links">
           {site && (
             <a href={site} {...EXTERNAL}>
               <Icon name="globe" />
               {hostname(site) || 'website'}
             </a>
           )}
-          {featured && project.repo && project.host && (
+          {project.repo && project.host && (
             <a href={project.repo} {...EXTERNAL}>
               <Icon name={project.host} />
-              source on {GIT_HOSTS[project.host].label.toLowerCase()}
+              source
             </a>
           )}
         </div>
       )}
     </li>
+  );
+}
+
+function RepoRow({ repo }) {
+  const site = websiteOf(repo);
+  const description = descriptionOf(repo);
+  return (
+    <li className="repo-row">
+      <div className="repo-main">
+        <h3 className="project-name">
+          <a href={repo.repo} {...EXTERNAL}>
+            {repo.name}
+          </a>
+        </h3>
+        {site && (
+          <a className="repo-site" href={site} {...EXTERNAL}>
+            <Icon name="globe" />
+            {hostname(site) || 'website'}
+          </a>
+        )}
+        {description && <p className="project-desc">{description}</p>}
+      </div>
+      <div className="repo-facts">
+        <Facts project={repo} />
+      </div>
+    </li>
+  );
+}
+
+/** Rows the size of the real ones, while the first answer is on its way. */
+function PendingRows() {
+  return (
+    <div className="projects-host" role="status">
+      <span className="sr-only">loading repositories…</span>
+      <div className="projects-host-head" aria-hidden="true" />
+      <ul className="repo-list" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <li key={i} className="repo-row is-pending">
+            <span />
+            <span />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -189,6 +236,11 @@ export default function Projects() {
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('');
   const [sort, setSort] = useState('interest');
+  const [listRef, capture] = useFlip('.repo-row');
+  const refine = (change) => {
+    capture();
+    change();
+  };
 
   useEffect(() => {
     if (feed.status === 'pending') {
@@ -277,18 +329,26 @@ export default function Projects() {
 
   return (
     <main className="projects-page">
-      <h1 className="projects-title">projects</h1>
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">projects</h1>
+          {accounts.length > 0 && (
+            <p className="page-sub">
+              the ones worth a look, then everything public on{' '}
+              {accounts.map((account) => GIT_HOSTS[account.host].label).join(' and ')}.
+            </p>
+          )}
+        </div>
+      </header>
 
       {featured.length > 0 && (
         <section className="projects-section" aria-labelledby="projects-featured">
           <div className="projects-section-head">
-            <h2 id="projects-featured" className="projects-heading">
-              featured
-            </h2>
+            <h2 id="projects-featured">featured</h2>
           </div>
-          <ul className="project-grid project-grid--featured">
+          <ul className="project-grid">
             {featured.map((project) => (
-              <ProjectCard key={project.id} project={project} featured />
+              <FeaturedCard key={project.id} project={project} />
             ))}
           </ul>
         </section>
@@ -299,18 +359,23 @@ export default function Projects() {
           <div className="projects-toolbar">
             <SearchField
               value={query}
-              onChange={setQuery}
+              onChange={(value) => refine(() => setQuery(value))}
               label="filter repositories"
               placeholder={`filter ${totalRepos} repositories...`}
             />
-            <div className="projects-sort" role="group" aria-label="sort repositories">
+            <div
+              className="projects-sort"
+              data-sort={sort}
+              role="group"
+              aria-label="sort repositories"
+            >
               {SORTS.map((option) => (
                 <button
                   key={option.id}
                   type="button"
-                  className={`projects-chip${sort === option.id ? ' is-on' : ''}`}
+                  className="projects-sort-option"
                   aria-pressed={sort === option.id}
-                  onClick={() => setSort(option.id)}
+                  onClick={() => refine(() => setSort(option.id))}
                 >
                   {option.label}
                 </button>
@@ -328,12 +393,9 @@ export default function Projects() {
                     type="button"
                     className={`projects-chip${on ? ' is-on' : ''}`}
                     aria-pressed={on}
-                    onClick={() => setLanguage((cur) => (cur === name ? '' : name))}
+                    onClick={() => refine(() => setLanguage(on ? '' : name))}
                   >
-                    <span
-                      className="project-card-dot"
-                      style={{ background: LANG_COLORS[name] || '#888' }}
-                    />
+                    <span className="project-dot" style={langColor(name)} />
                     {name}
                     <span className="projects-chip-count">{count}</span>
                   </button>
@@ -348,11 +410,13 @@ export default function Projects() {
               <button
                 type="button"
                 className="projects-reset"
-                onClick={() => {
-                  setQuery('');
-                  setLanguage('');
-                  setSort('interest');
-                }}
+                onClick={() =>
+                  refine(() => {
+                    setQuery('');
+                    setLanguage('');
+                    setSort('interest');
+                  })
+                }
               >
                 reset
               </button>
@@ -365,43 +429,43 @@ export default function Projects() {
         <p className="projects-note">no repositories match that filter.</p>
       )}
 
-      {sections.map((section) => (
-        <section
-          key={section.host}
-          className="projects-section"
-          aria-labelledby={`projects-${section.host}`}
-        >
-          <div className="projects-section-head">
-            <h2 id={`projects-${section.host}`} className="projects-heading">
-              {GIT_HOSTS[section.host]?.label.toLowerCase() || section.host}
-            </h2>
-            <span className="projects-count">
-              {section.repos.length} {section.repos.length === 1 ? 'repository' : 'repositories'}
-            </span>
-            <a
-              className="projects-account"
-              href={section.url}
-              target="_blank"
-              rel="noopener noreferrer me"
-            >
-              <Icon name={section.host} />@{section.username}
-              <Icon name="arrow-up-right" className="icon-nudge is-out" />
-            </a>
-          </div>
-          <ul className="project-grid">
-            {section.repos.map((repo) => (
-              <ProjectCard key={repo.id} project={repo} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div ref={listRef}>
+        {sections.map((section) => (
+          <section
+            key={section.host}
+            className="projects-host"
+            aria-labelledby={`projects-${section.host}`}
+          >
+            <header className="projects-host-head">
+              <Icon name={section.host} />
+              <h2 id={`projects-${section.host}`}>{hostLabel(section.host)}</h2>
+              <a
+                className="projects-account"
+                href={section.url}
+                target="_blank"
+                rel="noopener noreferrer me"
+              >
+                @{section.username}
+                <Icon name="arrow-up-right" className="icon-nudge is-out" />
+              </a>
+              <span className="projects-count">
+                {section.repos.length} {section.repos.length === 1 ? 'repo' : 'repos'}
+              </span>
+            </header>
+            <ul className="repo-list">
+              {section.repos.map((repo) => (
+                <RepoRow key={repo.id} repo={repo} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       {waiting.length > 0 && (
         <p role="status" className="projects-note">
           {waiting.map((account) => (
             <span key={account.host}>
-              {GIT_HOSTS[account.host]?.label.toLowerCase() || account.host} is not answering right
-              now —{' '}
+              {hostLabel(account.host)} is not answering right now —{' '}
               <a href={account.url} target="_blank" rel="noopener noreferrer me">
                 @{account.username}
                 <Icon name="arrow-up-right" className="icon-nudge is-out" />
@@ -411,18 +475,14 @@ export default function Projects() {
         </p>
       )}
 
-      {pending && (
-        <p role="status" className="projects-note">
-          loading repositories…
-        </p>
-      )}
+      {pending && <PendingRows />}
 
       {unreachable && (
         <p role="status" className="projects-note">
           the repository list is unavailable right now.{' '}
           {accounts.map((account) => (
             <a key={account.host} href={account.url} target="_blank" rel="noopener noreferrer me">
-              {GIT_HOSTS[account.host].label.toLowerCase()}
+              {hostLabel(account.host)}
               <Icon name="arrow-up-right" className="icon-nudge is-out" />
             </a>
           ))}

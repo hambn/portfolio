@@ -8,6 +8,7 @@ import { renderPost } from '../render-post.mjs';
 import '../build-info.mjs';
 import { routes } from '../../src/routes.js';
 import { buildLinkServices } from '../../src/lib/linksDirectory.js';
+import { skillList } from '../../src/lib/skills.js';
 
 export const root = fileURLToPath(new URL('../..', import.meta.url));
 export const dist = join(root, 'dist');
@@ -92,7 +93,7 @@ export const personLd = {
   image: profile.avatar,
   worksFor: orgLd(firstItem('work')?.company),
   alumniOf: orgLd(firstItem('education')?.school),
-  knowsAbout: resume.skills?.length ? resume.skills : undefined,
+  knowsAbout: skillList(resume.skills).length ? skillList(resume.skills) : undefined,
   sameAs,
 };
 

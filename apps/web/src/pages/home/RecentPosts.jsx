@@ -21,12 +21,13 @@ export default function RecentPosts({ posts }) {
       <SectionHead command={`ls -t blog | head -${RECENT_COUNT}`} action={allPosts}>
         <span className="sr-only"> recent posts</span>
       </SectionHead>
-      <ul className="recent-posts">
-        {posts.map(({ slug, title, date }) => (
+      <ul className="home-list">
+        {posts.map(({ slug, title, date, minutes }) => (
           <li key={slug}>
             <a href={routeHref(`blog/${slug}`)} onClick={followRoute(`blog/${slug}`)}>
               <time dateTime={date || undefined}>{String(date || '').slice(0, 10)}</time>
-              <span>{title}</span>
+              <span className="home-list-title">{title}</span>
+              {minutes > 0 && <span className="home-list-end">{minutes} min</span>}
             </a>
           </li>
         ))}

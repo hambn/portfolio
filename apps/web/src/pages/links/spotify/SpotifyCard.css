@@ -31,30 +31,24 @@
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
-.sp-card-header {
-  justify-content: space-between;
+.sp-header {
   background: #121212;
-}
-.sp-brand {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.7px;
 }
 .sp-brand > svg {
   color: var(--sp-green);
+}
+.sp-card .sp-wordmark {
+  letter-spacing: -0.6px;
 }
 .sp-profile {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'avatar copy action';
-  align-items: center;
+  align-items: end;
   gap: 22px;
-  padding: 28px 24px 32px;
-  background: linear-gradient(135deg, #34584b, #233c33 55%, #1b2e27);
+  padding: 28px 24px 24px;
+  background: linear-gradient(#0000, #0006) var(--sp-tint, #2b4a3f);
+  transition: background-color 0.6s;
 }
 .sp-art {
   display: block;
@@ -72,8 +66,8 @@
   font-size: 25px;
 }
 .sp-avatar {
-  width: 108px;
-  height: 108px;
+  width: 128px;
+  height: 128px;
   border-radius: 50%;
   box-shadow: 0 8px 28px #0005;
 }
@@ -92,26 +86,22 @@
   display: block;
   width: fit-content;
   max-width: 100%;
-  font-size: clamp(28px, 6cqi, 46px);
-  font-weight: 850;
-  line-height: 1.15;
-  letter-spacing: -1.6px;
+  font-size: clamp(34px, 9cqi, 68px);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
   overflow-wrap: anywhere;
-  margin: 5px 0 12px;
-}
-.sp-profile-name:hover {
-  text-decoration: underline;
+  margin: 2px 0 10px;
 }
 .sp-profile-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 12px;
-  color: #ddd;
+  font-size: 13px;
+  color: #e4e4e4;
 }
-.sp-profile-meta strong {
-  color: #fff;
-  font-weight: 600;
+.sp-profile-meta span + span::before {
+  content: '•';
+  margin: 0 6px;
 }
 .sp-profile-open {
   grid-area: action;
@@ -120,7 +110,6 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  align-self: flex-end;
   min-height: 38px;
   padding: 8px 16px;
   border: 1px solid #ffffff70;
@@ -133,13 +122,10 @@
     background 0.15s,
     border-color 0.15s;
 }
-.sp-profile-open:hover {
-  border-color: #fff;
-  background: #ffffff12;
-}
 .sp-player {
-  padding: 22px 24px 20px;
-  background: linear-gradient(#1b2e2780, #121212 85%);
+  padding: 20px 24px;
+  background: linear-gradient(#1212124d, #121212 92%) var(--sp-tint, #1b2e27);
+  transition: background-color 0.6s;
 }
 .sp-player-heading {
   display: flex;
@@ -148,13 +134,7 @@
   color: var(--sp-green);
   font-size: 12px;
   font-weight: 650;
-  margin-bottom: 18px;
-}
-.sp-player-status {
-  margin-left: auto;
-  font-weight: 400;
-  color: var(--sp-muted);
-  font-size: 11px;
+  margin-bottom: 14px;
 }
 .sp-equalizer {
   display: flex;
@@ -192,14 +172,15 @@
 }
 .sp-player-track {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 22px;
 }
 .sp-player-art {
-  width: 136px;
-  height: 136px;
-  box-shadow: 0 8px 24px #0005;
+  width: 144px;
+  height: 144px;
+  border-radius: 6px;
+  box-shadow: 0 8px 32px #0008;
 }
 .sp-player-copy {
   display: flex;
@@ -209,16 +190,11 @@
   flex: 1;
 }
 .sp-player-title {
-  font-size: clamp(20px, 4cqi, 28px);
-  font-weight: 800;
+  font-size: clamp(22px, 5cqi, 36px);
+  font-weight: 850;
   line-height: 1.2;
   letter-spacing: -0.7px;
   overflow-wrap: anywhere;
-}
-.sp-player-title:hover,
-.sp-track-title:hover,
-.sp-artists a:hover {
-  text-decoration: underline;
 }
 .sp-artists {
   display: block;
@@ -247,6 +223,7 @@
 }
 .sp-card .sp-player-album {
   display: inline-flex;
+  gap: 0.35em;
   align-items: center;
   min-height: 24px;
   font-size: 12px;
@@ -255,29 +232,19 @@
   margin-top: 2px;
   overflow-wrap: anywhere;
 }
-.sp-player-album:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-.sp-album-label {
-  color: #8f9c94;
-}
+/* The round green play button of every Spotify page. */
 .sp-card .sp-listen {
-  max-width: 100%;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 15px;
-  margin-top: 15px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
   background: var(--sp-green);
   color: #000;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-}
-.sp-listen:hover {
-  background: #3be477;
-  transform: scale(1.025);
+  box-shadow: 0 8px 16px #0006;
+  transition:
+    background 0.15s,
+    transform 0.15s;
 }
 .sp-timeline {
   display: flex;
@@ -299,11 +266,8 @@
   display: block;
   height: 100%;
   background: #fff;
-  border-radius: inherit;
-  transition: none;
-}
-.sp-player:hover .sp-progress > span {
-  background: var(--sp-green);
+  transform-origin: left;
+  transition: transform 1s linear;
 }
 .sp-context {
   display: flex;
@@ -311,16 +275,12 @@
   gap: 14px;
   margin-top: 20px;
   padding: 14px;
-  background: linear-gradient(110deg, #263b30, #ffffff07);
+  background: #ffffff0f;
   border: 1px solid #ffffff10;
   border-radius: 10px;
   transition:
     background 0.2s,
     border-color 0.2s;
-}
-.sp-context:hover {
-  background: #ffffff10;
-  border-color: #ffffff28;
 }
 .sp-context .sp-art {
   width: 64px;
@@ -356,9 +316,6 @@
   color: var(--sp-muted);
   font-size: 11px;
 }
-.sp-context:hover .sp-context-name {
-  text-decoration: underline;
-}
 .sp-context-arrow {
   display: grid;
   place-items: center;
@@ -367,10 +324,6 @@
   flex-shrink: 0;
   border-radius: 50%;
   color: var(--sp-muted);
-}
-.sp-context:hover .sp-context-arrow {
-  color: #fff;
-  background: #ffffff0a;
 }
 .sp-library {
   padding: 4px 16px 20px;
@@ -392,30 +345,9 @@
   font-size: 12px;
   font-weight: 600;
 }
-.sp-tabs button:hover {
-  background: #ffffff24;
-}
 .sp-tabs button[aria-selected='true'] {
   background: #fff;
   color: #000;
-}
-.sp-section-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 8px 12px;
-}
-.sp-section-heading h3 {
-  margin: 0;
-  font: inherit;
-  font-size: 20px;
-  letter-spacing: -0.5px;
-  font-weight: 800;
-}
-.sp-section-heading > span {
-  font-size: 11px;
-  color: var(--sp-muted);
 }
 .sp-track-row {
   display: flex;
@@ -424,16 +356,34 @@
   padding: 8px;
   border-radius: 4px;
 }
-.sp-track-row:hover,
-.sp-track-row:focus-within {
-  background: #ffffff12;
-}
 .sp-track-rank {
-  width: 16px;
-  text-align: center;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
   color: var(--sp-muted);
   font-size: 13px;
-  flex-shrink: 0;
+}
+.sp-track-rank > * {
+  grid-area: 1 / 1;
+}
+.sp-track-rank > svg {
+  color: #fff;
+  opacity: 0;
+}
+.sp-track-row.is-playing .sp-track-title {
+  color: var(--sp-green);
+}
+/* A second way to the album, only where there is room for the column. */
+.sp-card .sp-track-album {
+  display: none;
+  width: 27%;
+  overflow: hidden;
+  color: var(--sp-muted);
+  font-size: 12.5px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sp-track-copy {
   flex: 1;
@@ -465,6 +415,11 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Widths that fit any value, so the albums line up from row to row. */
+.sp-track-ago {
+  min-width: 56px;
+  text-align: right;
+}
 .sp-track-duration {
   min-width: 34px;
   text-align: right;
@@ -477,9 +432,6 @@
   padding: 10px 8px;
   min-width: 0;
   border-radius: 6px;
-}
-.sp-tile:hover {
-  background: #ffffff12;
 }
 .sp-tile .sp-art {
   width: 100%;
@@ -510,7 +462,7 @@
   font-size: 13px;
 }
 .sp-empty.is-pending {
-  min-height: 870px;
+  min-height: 925px;
 }
 .sp-simple-card {
   display: flex;
@@ -520,9 +472,6 @@
 }
 .sp-simple-card > svg {
   color: var(--sp-green);
-}
-.sp-simple-card:hover {
-  background: #1f1f1f;
 }
 .sp-simple-card > span:not(.sp-simple-open) {
   min-width: 0;
@@ -538,19 +487,79 @@
   font-size: 12px;
   color: var(--sp-muted);
 }
+.sp-track-row:focus-within {
+  background: #ffffff12;
+}
+@media (hover: hover) {
+  .sp-profile-open:hover {
+    border-color: #fff;
+    background: #ffffff12;
+  }
+  .sp-player-title:hover,
+  .sp-track-title:hover,
+  .sp-artists a:hover {
+    text-decoration: underline;
+  }
+  .sp-player-album:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+  .sp-context:hover {
+    background: #ffffff10;
+    border-color: #ffffff28;
+  }
+  .sp-context:hover .sp-context-name {
+    text-decoration: underline;
+  }
+  .sp-context:hover .sp-context-arrow {
+    color: #fff;
+    background: #ffffff0a;
+  }
+  .sp-tabs button:not([aria-selected='true']):hover {
+    background: #ffffff24;
+  }
+  .sp-track-row:hover {
+    background: #ffffff12;
+  }
+  .sp-tile:hover {
+    background: #ffffff12;
+  }
+  .sp-simple-card:hover {
+    background: #1f1f1f;
+  }
+  .sp-listen:hover {
+    background: #3be477;
+    transform: scale(1.04);
+  }
+  .sp-profile-name:hover {
+    text-decoration: underline;
+  }
+  .sp-card .sp-track-album:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+  .sp-track-row:hover .sp-track-rank > svg {
+    opacity: 1;
+  }
+  .sp-track-row:hover .sp-track-number {
+    opacity: 0;
+  }
+}
+@container (min-width: 640px) {
+  .sp-card .sp-track-album {
+    display: block;
+  }
+}
 @container (max-width: 480px) {
   .sp-profile {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
     grid-template-areas: 'avatar copy' '. action';
     padding: 24px 16px;
     gap: 16px 15px;
   }
   .sp-avatar {
-    width: 76px;
-    height: 76px;
-  }
-  .sp-profile-name {
-    letter-spacing: -1px;
+    width: 92px;
+    height: 92px;
   }
   .sp-context {
     gap: 12px;
@@ -570,18 +579,15 @@
     gap: 14px;
   }
   .sp-player-art {
-    width: 100px;
-    height: 100px;
+    width: 104px;
+    height: 104px;
   }
-  .sp-player-status,
-  .sp-section-heading > span,
   .sp-track-ago {
     display: none;
   }
   .sp-card .sp-listen {
-    padding: 7px 10px;
-    font-size: 11px;
-    margin-top: 10px;
+    width: 46px;
+    height: 46px;
   }
   .sp-library {
     padding: 0 8px 14px;
@@ -596,7 +602,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sp-empty.is-pending {
-    min-height: 940px;
+    min-height: 922px;
   }
 }
 /* Stack artwork above metadata when a phone or zoom leaves too little room. */
@@ -611,6 +617,14 @@
   }
   .sp-player-title {
     font-size: 24px;
+  }
+  .sp-card .sp-listen {
+    position: absolute;
+    right: 16px;
+    top: 110px;
+  }
+  .sp-player {
+    position: relative;
   }
   .sp-tabs {
     display: grid;

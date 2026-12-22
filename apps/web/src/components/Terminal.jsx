@@ -6,10 +6,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PortfolioData } from '../lib/data.js';
 import { currentRoute, navigate, routeHref } from '../lib/router.js';
 import { cardSeed } from '../lib/siteFeed.js';
+import { nearest } from '../lib/nearest.js';
+import { skillGroups, skillList } from '../lib/skills.js';
 import {
   buildVirtualFs,
   completeInput,
+  grepText,
   listDirectory,
+  listFiles,
   renderTree,
   resolveNode,
   routeToVfsPath,
@@ -17,7 +21,8 @@ import {
 } from '../lib/terminalFs.js';
 import { EXTERNAL } from '../lib/external.js';
 import Icon from './Icon.jsx';
-import { toggleTheme } from './Nav.jsx';
+import Marked from './Marked.jsx';
+import { PALETTES, currentPalette, setPalette, toggleTheme } from '../lib/theme.js';
 import VimViewer from './VimViewer.jsx';
 
 const COMMANDS = [
@@ -29,6 +34,7 @@ const COMMANDS = [
   'pwd',
   'tree',
   'cat',
+  'grep',
   'vi',
   'vim',
   'nvim',
@@ -63,6 +69,7 @@ const HELP_SECTIONS = [
       ['cd [path|..|-]', 'change directory (Documents/blogs, projects, ..)'],
       ['pwd / tree [path]', 'working directory or directory tree'],
       ['cat <file>', 'print full file contents'],
+      ['grep <text> [path]', 'search the files, posts included'],
       ['vi / vim / nvim <file>', 'view file (each editor has its own style, :q exits)'],
       ['open <path>', 'open site route or external URL'],
     ],
@@ -81,12 +88,13 @@ const HELP_SECTIONS = [
     rows: [
       ['whoami / neofetch', 'bio or system & live status summary'],
       ['git log / stack / contact', 'timeline, tools, or copy email'],
-      ['theme [dark|light]', 'switch color theme'],
+      ['theme [dark|light|<scheme>]', 'switch the site colors'],
       ['clear / exit', 'clear screen (Ctrl+L) or close shell'],
     ],
   },
 ];
 
+const GREP_ROWS = 6; // lines shown of each file
 const MIN_W = 360;
 const MIN_H = 260;
 
@@ -97,7 +105,8 @@ function initialRect() {
   const h = Math.min(450, Math.max(MIN_H, Math.round(vh * 0.54)));
   return {
     x: Math.max(16, Math.round((vw - w) / 2)),
-    y: Math.max(64, vh - h - 20),
+    // clear of the status line at the foot of the page
+    y: Math.max(64, vh - h - 56),
     w,
     h,
   };
@@ -460,9 +469,9 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
         '────────────────────────',
         `shell    hgh-sh · tmux (${windows.length}w)`,
         `cwd      ${activeCwd}`,
-        `stack    ${resume.skills?.length || 0} tools (${(resume.skills || []).slice(0, 5).join(', ')}, …)`,
+        `stack    ${skillList(resume.skills).length} tools (${skillList(resume.skills).slice(0, 5).join(', ')}, …)`,
         `blogs    ${posts.length} published`,
-        `theme    ${theme}`,
+        `theme    ${theme} (${currentPalette()})`,
         `build    ${SHA || 'dev'}${BUILD_DATE ? ` (${BUILD_DATE})` : ''}`,
         ...(presence ? [`discord  ${presence}`] : []),
         `utc      ${new Date().toISOString().slice(11, 16)}`,
@@ -474,8 +483,16 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
     if (cmd === 'theme') {
       const current = document.documentElement.getAttribute('data-theme') || 'dark';
       const target = arg.toLowerCase();
-      if (target && target !== 'dark' && target !== 'light') {
-        push({ prompt: activeCwd, cmd: line, text: 'usage: theme [dark|light]', error: true });
+      if (PALETTES.includes(target)) {
+        setPalette(target);
+        push({ prompt: activeCwd, cmd: line, text: `scheme -> ${target}` });
+      } else if (target && target !== 'dark' && target !== 'light') {
+        push({
+          prompt: activeCwd,
+          cmd: line,
+          text: `usage: theme [dark|light]\n       theme [${PALETTES.join('|')}]`,
+          error: true,
+        });
       } else {
         if (!target || target !== current) toggleTheme();
         const next = target || (current === 'light' ? 'dark' : 'light');
@@ -489,7 +506,10 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
       push({
         prompt: activeCwd,
         cmd: line,
-        text: resume?.skills?.length ? resume.skills.join('  ') : 'no skills listed',
+        text:
+          skillGroups(resume?.skills)
+            .map(({ label, items }) => `${label.padEnd(12)}${items.join('  ')}`)
+            .join('\n') || 'no skills listed',
       });
       focusInput();
       return;
@@ -607,6 +627,44 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
       focusInput();
       return;
     }
+    if (cmd === 'grep') {
+      // flags are accepted and ignored: it always searches folders, in either case
+      const words = line
+        .slice(4)
+        .trim()
+        .replace(/^(-\w+\s+)+/, '');
+      const [, quoted, plain, where = ''] =
+        words.match(/^(?:["']([^"']+)["']|(\S+))(?:\s+(\S+))?$/) || [];
+      const wanted = quoted || plain;
+      const files = wanted && listFiles(fs, activeCwd, where);
+      if (!wanted) {
+        push({
+          prompt: activeCwd,
+          cmd: line,
+          text: 'usage: grep <text> [path]   (quote text with spaces)',
+          error: true,
+        });
+      } else if (!files) {
+        push({
+          prompt: activeCwd,
+          cmd: line,
+          text: `grep: ${where}: No such file or directory`,
+          error: true,
+        });
+      } else {
+        const texts = await Promise.all(files.map(({ node }) => readFileContent(node)));
+        const found = files
+          .map((file, i) => ({ ...file, rows: grepText(texts[i], wanted) }))
+          .filter((file) => file.rows.length);
+        push({
+          prompt: activeCwd,
+          cmd: line,
+          ...(found.length ? { kind: 'grep', found, wanted } : { text: `no match for ${wanted}` }),
+        });
+      }
+      focusInput();
+      return;
+    }
     if (cmd === 'vi' || cmd === 'vim' || cmd === 'nvim') {
       if (!arg) {
         push({ prompt: activeCwd, cmd: line, text: `usage: ${cmd} <file>`, error: true });
@@ -670,10 +728,11 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
       focusInput();
       return;
     }
+    const meant = nearest(cmd, COMMANDS);
     push({
       prompt: activeCwd,
       cmd: line,
-      text: `${cmd}: command not found — type \`help\` for commands`,
+      text: `${cmd}: command not found. ${meant ? `Did you mean ${meant}?` : 'Type help for commands.'}`,
       error: true,
     });
     focusInput();
@@ -984,6 +1043,29 @@ export default function Terminal({ minimized, onMinimize, onRestore, onClose }) 
                     </div>
                   ))}
                 </div>
+              ) : entry.kind === 'grep' ? (
+                entry.found.map(({ path, node, rows }) => (
+                  <div key={path} className="term-grep">
+                    <button
+                      type="button"
+                      className="term-link"
+                      onClick={() => void openFileInVim('nvim', node, path)}
+                    >
+                      {path}
+                    </button>
+                    {rows.slice(0, GREP_ROWS).map((row) => (
+                      <div key={row.line} className="term-grep-line">
+                        <span className="term-grep-no">{row.line}</span>
+                        <span>
+                          <Marked text={row.text} words={entry.wanted} />
+                        </span>
+                      </div>
+                    ))}
+                    {rows.length > GREP_ROWS && (
+                      <div className="term-ls-total">{rows.length - GREP_ROWS} more</div>
+                    )}
+                  </div>
+                ))
               ) : entry.kind === 'ls' ? (
                 <div className="term-ls">
                   {(entry.ls.flags.long || entry.ls.flags.size) && (

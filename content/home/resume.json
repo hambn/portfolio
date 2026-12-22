@@ -108,19 +108,11 @@
     }
   ],
 
-  "skills": [
-    "linux",
-    "kubernetes",
-    "terraform",
-    "docker",
-    "nixos",
-    "ansible",
-    "bash",
-    "python",
-    "git",
-    "prometheus",
-    "elasticsearch",
-    "grafana",
-    "gitlab"
-  ]
+  "skills": {
+    "infrastructure": ["linux", "nixos", "proxmox", "esxi", "mikrotik"],
+    "containers": ["docker", "docker swarm", "kubernetes"],
+    "automation": ["terraform", "ansible", "bash", "python"],
+    "delivery": ["git", "github", "gitlab", "ci/cd"],
+    "observability": ["prometheus", "grafana", "elastic stack"]
+  }
 }

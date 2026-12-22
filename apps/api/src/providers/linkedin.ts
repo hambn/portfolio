@@ -10,7 +10,6 @@ import {
   parseSnapshot,
   pendingResponse,
   refreshWithCooldown,
-  snapshotExpired,
   storedImage,
 } from '../lib/snapshot.js';
 import { HOUR } from '../lib/ttl.js';
@@ -18,9 +17,8 @@ import { linkedinProfileSchema, parseLinkedInProfile } from './linkedin-html.js'
 import { z } from 'zod';
 
 // Public guest navigation headers, reproduced from a working logged-out request.
-// The cookie values are guest placeholders, not account credentials.
+// No cookie: LinkedIn refuses (999) a visit that brings one it did not issue.
 const HEADERS = {
-  Cookie: 'lang=v; bcookie="v;',
   accept:
     'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
   'accept-language': 'en-US,en;q=0.9',
@@ -161,7 +159,9 @@ async function respond(
     (await refreshWithCooldown(services, `linkedin:retry:${username}`, () =>
       refreshLinkedIn(services, username),
     ));
-  if (!snapshot || snapshotExpired(services, snapshot.updatedAt)) {
+  // Served however old it is: LinkedIn can refuse to be read for weeks, and the
+  // last answer it gave is still the best one there is.
+  if (!snapshot) {
     // A missing or invalid failure record is still just a pending cache.
     const failure = parseSnapshot(await services.state.get(failureKey(username)), failureSchema);
     return pendingResponse(failure || { error: 'linkedin_cache_pending' });

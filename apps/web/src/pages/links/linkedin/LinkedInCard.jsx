@@ -4,8 +4,8 @@ import { apiUrl } from '../../../lib/api.js';
 import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { linkedinUsername } from '@portfolio/shared/linkedin';
 import { BRAND_ICON } from '../brandIcons.js';
@@ -27,9 +27,8 @@ function LinkedInProfile({ username, apiEndpoint }) {
   const [profile, setProfile] = useState(null);
   const [failedAvatar, setFailedAvatar] = useState(null);
   const [failedBanner, setFailedBanner] = useState(null);
-  const [collapsed, toggleCollapse] = useCollapsed('li_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('li'));
   const href = username ? `https://www.linkedin.com/in/${username}/` : 'https://www.linkedin.com';
-  const [copied, copyLink] = useCopy(href);
   const endpoint = new URL(
     apiEndpoint || apiUrl('/linkedin'),
     globalThis.location?.origin || 'https://hgh.dev',
@@ -45,36 +44,16 @@ function LinkedInProfile({ username, apiEndpoint }) {
   );
   const avatar = profile?.avatar ? new URL(profile.avatar, endpoint).href : null;
   const banner = profile?.banner ? new URL(profile.banner, endpoint).href : null;
+  // Only what LinkedIn says: the API keeps its last good answer, so there is one
+  // even while LinkedIn refuses to be read.
   const name = profile?.name || username || 'LinkedIn';
+  const headline = profile?.headline;
+  const about = profile?.about;
 
   return (
     <section className="li-card link-card" aria-label="LinkedIn profile">
-      <div className="li-header link-card-header">
-        <a className="link-card-brand li-brand" href={href} {...EXTERNAL}>
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-            <path d={LI_ICON} />
-          </svg>
-          <span className="link-card-title li-wordmark">LinkedIn</span>
-        </a>
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="#0a66c2"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy LinkedIn profile link"
-            href={href}
-            openTitle="Open on LinkedIn"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
-      <div
-        data-card="li"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardHeader id="li" label="LinkedIn" href={href} />
+      <CardBody id="li" collapsed={collapsed}>
         <div className="li-banner">
           {banner && banner !== failedBanner && (
             <LazyImage
@@ -86,23 +65,20 @@ function LinkedInProfile({ username, apiEndpoint }) {
             />
           )}
         </div>
-        <div
-          className={`li-identity${!profile && !error ? ' is-pending' : ''}`}
-          aria-busy={loading && !profile}
-        >
+        <div className="li-identity" aria-busy={loading && !profile}>
           <div className="li-avatar-ring">
             {avatar && avatar !== failedAvatar ? (
               <LazyImage
                 className="li-avatar"
                 src={avatar}
                 alt=""
-                width="152"
-                height="152"
+                width="88"
+                height="88"
                 onError={() => setFailedAvatar(avatar)}
               />
             ) : (
               <div className="li-avatar li-avatar-fallback" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor">
                   <path d={LI_ICON} />
                 </svg>
               </div>
@@ -113,9 +89,9 @@ function LinkedInProfile({ username, apiEndpoint }) {
               <h2 className="li-name" dir="auto">
                 {name}
               </h2>
-              {profile?.headline && (
+              {headline && (
                 <p className="li-headline" dir="auto">
-                  {profile.headline}
+                  {headline}
                 </p>
               )}
               {profile?.location && (
@@ -147,25 +123,17 @@ function LinkedInProfile({ username, apiEndpoint }) {
               </ul>
             )}
           </div>
-          <div className="li-buttons">
-            <a className="li-button" href={href} {...EXTERNAL}>
-              View profile
-            </a>
-            <button className="li-button li-button-ghost" type="button" onClick={copyLink}>
-              {copied ? 'Link copied' : 'Copy link'}
-            </button>
-          </div>
           {!profile && (loading || error) && (
-            <p className="li-status" role="status">
+            <p className="sr-only" role="status">
               {loading ? 'Loading profile…' : 'Profile unavailable. You can still open LinkedIn.'}
             </p>
           )}
         </div>
-        {profile?.about && (
+        {about && (
           <section className="li-section">
             <h3>About</h3>
             <p className="li-about" dir="auto">
-              {profile.about}
+              {about}
             </p>
           </section>
         )}
@@ -182,7 +150,12 @@ function LinkedInProfile({ username, apiEndpoint }) {
             </dl>
           </section>
         )}
-      </div>
+        <div className="li-buttons">
+          <a className="li-button" href={href} {...EXTERNAL}>
+            View profile
+          </a>
+        </div>
+      </CardBody>
     </section>
   );
 }

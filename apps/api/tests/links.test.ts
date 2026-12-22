@@ -123,10 +123,9 @@ test('batch cards carry the same rewritten media URLs as their own route', async
   };
   assert.equal(avatar, single.avatar_url);
   assert.match(avatar, /^https:\/\/api\.test\/media\/github\//);
-  // The relative avatar path of a nested card is made absolute too.
-  assert.equal(
+  assert.match(
     (body.cards.discord.data as { avatar: string }).avatar,
-    'https://api.test/discord/avatar',
+    /^https:\/\/api\.test\/media\/discord\//,
   );
 });
 

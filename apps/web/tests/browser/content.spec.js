@@ -96,7 +96,7 @@ test('rendered provider content and presence use only the configured host', asyn
         recentActivity: [],
       },
       '/api/github': { login: 'hambn', avatar_url: '/api/media/github/test', name: 'Tester' },
-      '/api/gitlab': [{ username: 'ham_bn', avatar_url: '/api/media/gitlab/test', name: 'Tester' }],
+      '/api/gitlab': [{ username: 'hambn', avatar_url: '/api/media/gitlab/test', name: 'Tester' }],
       '/api/github/contributions': { contributions: [{ date: '2026-09-17', count: 1, level: 1 }] },
       '/api/gitlab/contributions': {
         total: { lastYear: 7 },
@@ -183,13 +183,20 @@ test('rendered provider content and presence use only the configured host', asyn
     'aria-label',
     '7 contributions in the last year',
   );
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect
-    .poll(() => requested.some((path) => path.startsWith('/api/media/spotify/')))
-    .toBe(true);
-  await expect
-    .poll(() => requested.some((path) => path.startsWith('/api/linkedin/avatar')))
-    .toBe(true);
+  // Artwork loads as its card comes near the screen. Cards above settle to their
+  // real height while the page scrolls and can push this one away again, so each
+  // try scrolls back to it.
+  const loadsInView = (card, prefix) =>
+    expect
+      .poll(async () => {
+        await page
+          .locator(card)
+          .evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
+        return requested.some((path) => path.startsWith(prefix));
+      })
+      .toBe(true);
+  await loadsInView('#card-li', '/api/linkedin/avatar');
+  await loadsInView('#card-sp', '/api/media/spotify/');
   await expect
     .poll(() => requested.some((path) => path.startsWith('/api/media/discord/')))
     .toBe(true);
@@ -458,10 +465,10 @@ test('with the API down, cards and projects ask the providers themselves', async
     json({ total: { lastYear: 5 }, contributions: [{ date: '2026-09-17', count: 5, level: 2 }] }),
   );
   await page.route(
-    'https://gitlab.com/api/v4/users?username=ham_bn',
-    json([{ username: 'ham_bn', name: 'GitLab Direct', avatar_url: null }]),
+    'https://gitlab.com/api/v4/users?username=hambn',
+    json([{ username: 'hambn', name: 'GitLab Direct', avatar_url: null }]),
   );
-  await page.route('https://gitlab.com/api/v4/users/ham_bn/projects**', json([]));
+  await page.route('https://gitlab.com/api/v4/users/hambn/projects**', json([]));
   await page.route(
     'https://api.lanyard.rest/v1/users/**',
     json({
@@ -537,7 +544,7 @@ test.describe('mobile site feed', () => {
         playlists: [],
       };
       cards.github.data = { login: 'hambn' };
-      cards.gitlab.data = [{ username: 'ham_bn' }];
+      cards.gitlab.data = [{ username: 'hambn' }];
       cards.discord.data = { username: 'tester', status: 'online' };
       for (const key of ['githubContributions', 'gitlabContributions'])
         cards[key].data = { contributions: [] };

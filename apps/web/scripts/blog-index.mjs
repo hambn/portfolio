@@ -100,6 +100,18 @@ function walkMarkdown(dir, base = dir) {
   return out;
 }
 
+/** A post's words as the blog search reads and quotes them: lowercase, without the Markdown. */
+const searchText = (body) =>
+  body
+    .replace(/^\s*```.*$/gm, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}|>|[-*]|\d+\.)\s+/gm, '')
+    .replace(/(^|[\s(])_([^_\n]+)_(?=\W|$)/gm, '$1$2')
+    .replace(/[*`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
 /**
  * Build the blog index from the markdown files.
  * @param {string} blogsDir absolute path to content/blogs
@@ -149,7 +161,7 @@ export function buildBlogIndex(blogsDir) {
     json: JSON.stringify(posts),
     index: JSON.stringify(posts.map(({ body: _body, ...post }) => post)),
     search: JSON.stringify(
-      Object.fromEntries(posts.map((post) => [post.slug, post.body.toLowerCase()])),
+      Object.fromEntries(posts.map((post) => [post.slug, searchText(post.body)])),
     ),
     count: posts.length,
   };

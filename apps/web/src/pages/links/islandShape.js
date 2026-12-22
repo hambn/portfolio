@@ -17,25 +17,55 @@ const RADIUS = 12;
 // How close, in px, the island must come before the bridge starts to form.
 const REACH = 38;
 
-const clamp01 = (n) => Math.min(1, Math.max(0, n));
+export const clamp01 = (n) => Math.min(1, Math.max(0, n));
 const r2 = (n) => Math.round(n * 100) / 100;
+const mix = (from, to, t) => from + (to - from) * t;
+// Eases in and out of `t` over the part of it between `from` and `to`.
+const phase = (t, from, to) => {
+  const u = clamp01((t - from) / (to - from));
+  return u * u * (3 - 2 * u);
+};
+
+/**
+ * The sheet part-way (`t`, 0 open to 1 a strip) through folding. The steps
+ * overlap so that something is always moving: the words go first, then the
+ * sheet narrows and the logos close up, while the height comes down evenly all
+ * along, at the speed the page scrolls.
+ *
+ * @param {number} t
+ * @param {{ left: number, width: number, height: number }} open
+ * @param {{ left: number, width: number, height: number }} strip
+ */
+export function foldAt(t, open, strip) {
+  const across = phase(t, 0.1, 0.8);
+  return {
+    left: mix(open.left, strip.left, across),
+    width: mix(open.width, strip.width, across),
+    height: mix(open.height, strip.height, t),
+    // How far each logo is along its way from one layout to the other.
+    across,
+    down: t,
+    words: 1 - phase(t, 0, 0.4),
+    merge: phase(t, 0, 0.35),
+  };
+}
 
 /**
  * @param {object} o
  * @param {number} o.width  the nav's width
  * @param {number} o.nav    the nav's height: its bottom edge, in px from the top
  * @param {DOMRect} o.box   the island's box, in the nav's coordinates
- * @param {number} o.merge  0 apart to 1 docked (sprung, so it can overshoot)
+ * @param {number} o.merge  0 apart to 1 joined
  * @returns {string} the path, for clip-path: path() and for an SVG <path d>
  */
 export function islandPath({ width, nav, box, merge }) {
   const { left: L, right: R, top: T, bottom: B } = box;
   const gap = Math.max(0, T - nav);
-  // The docked shape only holds while the island touches the nav. Pulled away
-  // faster than the spring can unwind, it gives way to the bridge at once.
+  // The joined shape only holds while the island touches the nav. Pulled away
+  // faster than it can come apart, it gives way to the bridge at once.
   const contact = merge * clamp01(1 - gap / 4);
-  const fillet = RADIUS * Math.max(0, contact);
-  const top = RADIUS * clamp01(1 - contact);
+  const fillet = RADIUS * contact;
+  const top = RADIUS * (1 - contact);
   const cx = (L + R) / 2;
   // Half the width of the flat run along the island's top edge.
   const flat = Math.max(0, (R - L) / 2 - top);

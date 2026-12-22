@@ -5,9 +5,9 @@
 import './blog.css';
 import './post.css';
 import './markdown.css';
+import './syntax.css';
 import React from 'react';
 import { useContent } from '../../hooks/useContent.js';
-import { navigate } from '../../lib/router.js';
 import ErrorState from '../../components/ErrorState.jsx';
 import NotFound from '../../components/NotFound.jsx';
 import BlogList from './BlogList.jsx';
@@ -37,16 +37,8 @@ export default function Blog({ route }) {
     const at = posts.findIndex((p) => p.slug === slug);
     const post = posts[at];
     if (post)
-      return (
-        <BlogPost
-          key={post.slug}
-          post={post}
-          older={posts[at + 1]}
-          newer={posts[at - 1]}
-          onBack={() => navigate('blog')}
-        />
-      );
-    return <NotFound route={route} />;
+      return <BlogPost key={post.slug} post={post} older={posts[at + 1]} newer={posts[at - 1]} />;
+    return <NotFound route={route} names={posts.map((p) => p.slug)} />;
   }
 
   return <BlogList posts={posts} />;

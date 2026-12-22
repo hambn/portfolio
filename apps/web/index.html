@@ -52,6 +52,8 @@
           var t = localStorage.getItem('hambn-theme');
           var theme = t === 'light' ? 'light' : 'dark';
           document.documentElement.setAttribute('data-theme', theme);
+          var p = localStorage.getItem('hambn-palette');
+          if (p && p !== 'zinc') document.documentElement.setAttribute('data-palette', p);
           var tc = document.querySelector('meta[name="theme-color"]');
           if (tc) tc.content = theme === 'light' ? '#ffffff' : '#09090b';
           // Link cards collapsed on a previous visit (see src/lib/cardState.js).

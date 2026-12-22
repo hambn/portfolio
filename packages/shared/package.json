@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./discord": "./discord.ts",
     "./linkedin": "./linkedin.ts",
     "./telegram": "./telegram.ts",
     "./x": "./x.ts",

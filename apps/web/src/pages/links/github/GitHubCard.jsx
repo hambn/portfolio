@@ -2,9 +2,9 @@ import { cardImage } from '../../../lib/api.js';
 import './GitHubCard.css';
 import React from 'react';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
 import { ContribGraph, useContributions } from '../../../components/card/ContribGraph.jsx';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { langColor } from '../../../lib/languages.js';
 import { BRAND_ICON } from '../brandIcons.js';
@@ -16,6 +16,7 @@ const GH_ICON = BRAND_ICON.gh;
 export const AVATAR = 96;
 
 const joined = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' });
+const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const format = (formatter, iso) => {
   const date = iso ? new Date(iso) : null;
   return date && !Number.isNaN(date.getTime()) ? formatter.format(date) : null;
@@ -85,6 +86,35 @@ function Pinned({ repos, username, title }) {
             </p>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+// The latest pull requests, coloured by state the way github.com does it.
+function Pulls({ pulls, username, href }) {
+  if (!pulls?.length) return null;
+  return (
+    <section className="gh-section" aria-label="Recent pull requests">
+      <h3 className="gh-h">Recent pull requests</h3>
+      <ul className="gh-box gh-pulls">
+        {pulls.slice(0, 3).map((pull) => (
+          <li key={pull.url}>
+            <a href={pull.url} {...EXTERNAL} className="gh-pull" data-state={pull.state}>
+              <Octicon name={pull.state === 'merged' ? 'merge' : 'pullRequest'} />
+              <span className="gh-pull-title">{pull.title}</span>
+              <span className="gh-pull-meta">
+                {pull.repo.replace(`${username}/`, '')}#{pull.number} {pull.state}{' '}
+                {format(day, pull.createdAt)}
+              </span>
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href={`${href}?tab=overview`} {...EXTERNAL} className="gh-pulls-more">
+            Show more activity
+          </a>
+        </li>
       </ul>
     </section>
   );
@@ -198,9 +228,8 @@ function Skeleton() {
 }
 
 export const GitHubCard = React.memo(function GitHubCard({ username, url, api = false }) {
-  const [collapsed, toggleCollapse] = useCollapsed('gh_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('gh'));
   const href = url || `https://github.com/${username}`;
-  const [copied, copyLink] = useCopy(href);
   const { profile, direct, loading, failed } = useGitHubProfile({
     username,
     api,
@@ -226,36 +255,10 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
   const repos = pinned.length ? pinned : profile?.popular || [];
   return (
     <div className="gh-card link-card">
-      {/* Header */}
-      <div className={`gh-head link-card-header${collapsed ? ' is-collapsed' : ''}`}>
-        <a href={href} {...EXTERNAL} className="gh-brand link-card-brand">
-          <svg viewBox="0 0 24 24" fill="currentColor" width={24} height={24} className="gh-mark">
-            <path d={GH_ICON} />
-          </svg>
-          <span className="gh-wordmark link-card-title">GitHub</span>
-        </a>
-        {loading && !profile && <span className="gh-loading">loading…</span>}
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--gh-accent)"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy GitHub profile link"
-            href={href}
-            openTitle="Open on GitHub"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
+      <CardHeader id="gh" label="GitHub" href={href} />
       {/* Body: the profile as github.com stacks it on a narrow screen, which
           leaves the pinned repositories and the year's graph the full width. */}
-      <div
-        data-card="gh"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardBody id="gh" collapsed={collapsed}>
         <div className={`gh-body${!profile && !failed ? ' is-pending' : ''}`}>
           <div className="gh-profile">
             <a
@@ -414,6 +417,8 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
             boxed
           />
 
+          <Pulls pulls={profile?.pulls} username={login} href={href} />
+
           {profile && (
             <div className="gh-extras">
               <Languages languages={profile.languages || []} href={href} />
@@ -422,7 +427,7 @@ export const GitHubCard = React.memo(function GitHubCard({ username, url, api = 
             </div>
           )}
         </div>
-      </div>
+      </CardBody>
     </div>
   );
 });

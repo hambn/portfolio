@@ -3,7 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { routes } from '../../src/routes.js';
-import { isoDate } from '../../src/lib/metadata.js';
+import { skillList } from '../../src/lib/skills.js';
+import { postMarkdown } from '../post-markdown.mjs';
 import { featured } from './app.mjs';
 import {
   abs,
@@ -23,16 +24,6 @@ import {
  * site is and where each thing lives. llms-full.txt is the whole site as one
  * Markdown document, and each post is published as its own .md file. All of it
  * comes from content/, like the pages. */
-const postMarkdown = (post) =>
-  [
-    `# ${post.title}`,
-    '',
-    [isoDate(post.date), (post.tags || []).join(', ')].filter(Boolean).join(' · '),
-    post.description ? `\n> ${post.description}\n` : '',
-    post.body.trim(),
-    '',
-  ].join('\n');
-
 const oneLine = (value) =>
   String(value ?? '')
     .replace(/\s+/g, ' ')
@@ -102,7 +93,9 @@ function writeLlms() {
     [
       llms,
       ...(resumeLines.length ? ['## Resume', '', ...resumeLines] : []),
-      ...(resume.skills?.length ? [`Skills: ${resume.skills.join(', ')}`, ''] : []),
+      ...(skillList(resume.skills).length
+        ? [`Skills: ${skillList(resume.skills).join(', ')}`, '']
+        : []),
       ...posts.flatMap((post) => [
         '---',
         '',
