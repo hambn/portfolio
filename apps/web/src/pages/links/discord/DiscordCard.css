@@ -68,10 +68,10 @@
   letter-spacing: 0;
 }
 
-/* Takes up whatever height a taller neighbour leaves over. The colour is
-   taken from the avatar (useArtTint.js), as Discord does. */
+/* The colour is taken from the avatar (useArtTint.js), as Discord does. */
 .dc-banner {
-  flex: 1 0 105px;
+  flex-shrink: 0;
+  height: 105px;
   background: var(--dc-theme);
 }
 

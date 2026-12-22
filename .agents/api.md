@@ -26,7 +26,7 @@ time, and background tasks. Keep platform globals in adapters and entrypoints.
   holds the form token and the send limits, `contact.ts` is the route.
 - `src/lib/`: bounded HTTP reads, HTML parsing, schemas, cache policy, presence protocol.
   `lib/ttl.ts` holds the named cache lifetimes; `lib/snapshot.ts` holds the shared
-  persisted-snapshot serving (retry cooldown, 7-day stale limit for X and Telegram, image download, image responses cached per
+  persisted-snapshot serving (retry cooldown, 7-day stale limit for Telegram, image download, image responses cached per
   snapshot version). `lib/persisted.ts` is the same idea for plain JSON: the last
   good answer is kept in state and served while the source is slow or down.
 - `src/media/`: cached image responses. The allowlisted image sources and asset
@@ -147,7 +147,7 @@ images, data requests, and the live presence socket go through the API.
 | `/discord/avatar` | 1 hour |
 | `/discord/socket` | WebSocket relay, subscription pinned to configured Discord ID |
 | `/linkedin` | Uncached JSON from hourly persisted snapshot; the last good one is served until LinkedIn answers again |
-| `/x` | Uncached JSON from hourly persisted snapshot; stale limit 7 days |
+| `/x` | Uncached JSON from hourly persisted snapshot; the last good one is served however old |
 | `/linkedin/avatar`, `/linkedin/banner`, `/x/avatar`, `/x/banner` | Persisted snapshot image. The URL the profile JSON links to carries a fingerprint of the image (`v`), stays the same until the picture changes, and is `immutable` for 30 days; without `v`, 1 hour |
 | `/telegram` | Uncached JSON from hourly persisted snapshot; stale limit 7 days |
 | `/telegram/avatar` | Persisted snapshot image; versioned and cached like the LinkedIn and X images |

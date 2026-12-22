@@ -31,10 +31,9 @@
 }
 
 /* Banner ------------------------------------------------------------------ */
-/* Takes up whatever height a taller neighbour leaves over. */
+/* 3:1, the shape X itself shows a banner in, whatever the card's size. */
 .x-banner-wrap {
-  display: flex;
-  flex: 1;
+  flex-shrink: 0;
   background: var(--x-panel);
 }
 /* height: auto lets aspect-ratio win over the height="500" attribute, which

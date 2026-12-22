@@ -37,7 +37,7 @@ test('X public HTML parsing and username validation', () => {
     assert.equal(xUsername(value), null);
 });
 
-test('X snapshots cache profile and images, retain data on failure, and expire', async () => {
+test('X snapshots cache profile and images, and retain data on failure however long it lasts', async () => {
   let calls = 0;
   let failed = false;
   let imageFailed = false;
@@ -78,8 +78,9 @@ test('X snapshots cache profile and images, retain data on failure, and expire',
   failed = true;
   await assert.rejects(refreshX(services));
   assert.equal((await request()).status, 200);
-  now += 8 * 86400000;
-  assert.equal((await request()).status, 503);
+  now += 60 * 86400000;
+  assert.equal((await request()).status, 200);
+  assert.equal((await request('/x/banner')).status, 200);
 });
 
 test('versioned snapshot images are served from the response cache', async () => {
