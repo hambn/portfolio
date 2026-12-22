@@ -14,6 +14,7 @@
   --em-snack: #e3e3e3;
   --em-snackText: #1f1f1f;
   --em-snackError: #8c1d18;
+  --em-wrong: #f2b8b5;
   font-family:
     'Roboto Variable',
     Roboto,
@@ -42,6 +43,7 @@
   --em-snack: #303134;
   --em-snackText: #f1f3f4;
   --em-snackError: #ffb4ab;
+  --em-wrong: #b3261e;
   color-scheme: light;
 }
 .em-card :is(a, button):focus-visible {
@@ -159,6 +161,8 @@
   font-size: 14px;
   padding: 4px 0;
   outline: none;
+  /* clear of the nav and the docked jump bar when a failed send comes here */
+  scroll-margin-top: 130px;
 }
 .em-row-field::placeholder {
   color: var(--em-faint);
@@ -207,6 +211,21 @@
 }
 .em-field-row:focus-within {
   border-bottom-color: var(--em-blue);
+}
+.em-field-row.is-wrong {
+  border-bottom-color: var(--em-wrong);
+}
+/* What is wrong with a field, right under it. */
+.em-problem {
+  padding: 6px 0;
+  color: var(--em-wrong);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.em-row + .em-problem {
+  /* in line with what was typed, past the label */
+  padding-left: 64px;
+  border-bottom: 1px solid var(--em-div);
 }
 
 /* Off-screen rather than display:none — a bot that skips hidden inputs still

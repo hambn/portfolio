@@ -147,15 +147,27 @@
 }
 .projects-host-head {
   position: sticky;
-  top: 56px;
+  /* its top edge on the nav's bottom one, so the two make a single line */
+  top: 55px;
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 52px;
-  padding: 0 18px;
-  border-bottom: 1px solid var(--border);
-  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  height: 53px;
+  /* Over the frame's own top edge, which it draws again. */
+  margin: -1px -1px 0;
+  padding: 0 19px;
+  /* Square and in the page's colour, so the frame and the rows passing under
+     the stuck strip don't show through outside its rounded corners. */
+  background: var(--background);
+}
+.projects-host-head::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--background-subtle);
 }
 .projects-host-head > .icon {
@@ -416,8 +428,8 @@
     min-height: 36px;
   }
   .projects-host-head {
-    top: 52px;
-    padding: 0 14px;
+    top: 51px;
+    padding: 0 15px;
   }
   .repo-row {
     flex-direction: column;

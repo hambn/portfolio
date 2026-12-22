@@ -9,6 +9,9 @@ const FOLLOW = 24;
 const REST_MS = 140;
 // ...to a strip from here on. Before it the sheet still clears the first card.
 const REST_AT = 0.25;
+// A strip at rest opens again only once the page is this far back up. The gap
+// between the two keeps a nudge at the boundary from flipping it to and fro.
+const REOPEN_AT = 0.15;
 
 // The jump bar and the nav are drawn as one shape (islandShape.js). Out of
 // reach of the nav the bar is an island of its own; scrolled up close, a
@@ -39,6 +42,9 @@ export function useIsland(barRef, islandRef) {
     let frame = 0;
     let then = 0;
     let moved = 0;
+    let seen = window.scrollY;
+    // Where a page at rest left the fold, 0 or 1, until a scroll takes it on.
+    let held = null;
     // The fold, 0 open to 1 a strip, and how fast it is changing per second.
     let fold = 0;
     let speed = 0;
@@ -57,7 +63,9 @@ export function useIsland(barRef, islandRef) {
     let travel = [];
 
     const layout = (docked) => {
-      if (docked) bar.style.height = `${bar.offsetHeight}px`;
+      // The exact height: a rounded one moves the cards by part of a pixel, the
+      // browser scrolls to make up for it, and the bar takes that for a scroll.
+      if (docked) bar.style.height = `${bar.getBoundingClientRect().height}px`;
       else bar.style.removeProperty('height');
       bar.toggleAttribute('data-docked', docked);
     };
@@ -171,10 +179,13 @@ export function useIsland(barRef, islandRef) {
       // How far the page has scrolled since the sheet reached the nav.
       const past = stick - (below.getBoundingClientRect().top - lead);
       let goal = clamp01(past / Math.max(1, open.height - strip.height));
-      const between = goal > 0 && goal < 1;
-      const resting = now - moved > REST_MS;
       if (motion.matches) goal = past > 0.5 ? 1 : 0;
-      else if (between && resting) goal = goal > REST_AT ? 1 : 0;
+      else if (goal === 0 || goal === 1) held = null;
+      else {
+        if (held === 1 ? goal < REOPEN_AT : goal > REST_AT) held = null;
+        if (now - moved > REST_MS) held ??= goal > REST_AT ? 1 : 0;
+        goal = held ?? goal;
+      }
       // Docked and settled: the rest of the page scrolls by for free.
       if (settled && fold === 1 && goal === 1) {
         then = 0;
@@ -196,7 +207,11 @@ export function useIsland(barRef, islandRef) {
       if (!frame) frame = requestAnimationFrame(tick);
     };
     const onScroll = () => {
-      moved = performance.now();
+      // Less than a pixel is the browser holding the page in place.
+      if (Math.abs(window.scrollY - seen) >= 1) {
+        seen = window.scrollY;
+        moved = performance.now();
+      }
       schedule();
     };
     const onResize = () => {
@@ -207,6 +222,7 @@ export function useIsland(barRef, islandRef) {
         return;
       }
       measure();
+      held = null;
       placed = false;
       settled = false;
       drawn = '';

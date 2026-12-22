@@ -279,6 +279,27 @@ test('the contact form waits out a new token and retries a refused one', async (
   expect(posts[1].at - minted[1]).toBeGreaterThanOrEqual(3000);
 });
 
+test('the contact form says so when the address is not one', async ({ page }) => {
+  const posts = [];
+  await page.route('**/api/**', (route) => {
+    if (route.request().method() === 'POST') posts.push(route.request().url());
+    return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+  });
+  await page.goto('/links/');
+  const card = page.locator('.em-card');
+  const from = page.getByPlaceholder('your@email.com');
+  await from.fill('hello');
+  await page.getByLabel('Message').fill('A message that is long enough.');
+  await expect(card.getByRole('alert')).toContainText('not a full email address');
+  await card.locator('button[type="submit"]').click();
+  await expect(from).toBeFocused();
+  await expect(from).toHaveAttribute('aria-invalid', 'true');
+  expect(posts).toEqual([]);
+
+  await from.fill('hello@example.com');
+  await expect(card.getByRole('alert')).toHaveCount(0);
+});
+
 test('a card with malformed provider data is hidden without blanking the page', async ({
   page,
 }) => {
