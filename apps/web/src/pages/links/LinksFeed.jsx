@@ -5,8 +5,8 @@
 // visitor came from another page a moment ago), and each card reads its slice
 // as a seed, so it renders without a request of its own while that slice is
 // inside the max-age its own route would have sent. Cards stay in charge of
-// their live data: Spotify keeps polling playback, Steam and Discord keep
-// their intervals, and a card expanded after its seed went stale re-fetches
+// their live data: Spotify, Steam and Discord check again on their own while
+// they are on screen, and a card expanded after its seed went stale re-fetches
 // its own endpoint.
 import { useMemo } from 'react';
 import { ensureLinkCards, useSiteCard } from '../../lib/siteFeed.js';

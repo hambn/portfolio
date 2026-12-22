@@ -63,21 +63,23 @@ export function ensureProjects() {
   else ensureCards(['projects']);
 }
 
-// The initial HTML carries links.json, so the only background request is
-// the shared JSON. Never fetch route JS, fonts, artwork, sockets or tokens here.
-export function warmSiteFeed() {
-  // Recover an interrupted visit in one batch rather than letting each card
-  // reconnect separately. A server refusal or Retry-After is not an outage.
+// Recover an interrupted visit in one batch rather than letting each card
+// reconnect separately. A server refusal or Retry-After is not an outage.
+export function recoverSiteFeed() {
   const reconnect = () => {
     const interrupted = [...entries.keys()].filter((key) => entries.get(key).offline);
     if (interrupted.length) ensureCards(interrupted, { force: true });
   };
   window.addEventListener('online', reconnect);
-  const cancelWarmup = canWarmFeed() ? afterLoad() : null;
-  return () => {
-    window.removeEventListener('online', reconnect);
-    cancelWarmup?.();
-  };
+  return () => window.removeEventListener('online', reconnect);
+}
+
+// Once a visit, for a page that shows some of the feed or leads to those that
+// do. The initial HTML carries links.json, so the only background request is the
+// shared JSON. Never fetch route JS, fonts, artwork, sockets or tokens here.
+let warmed = false;
+export function warmSiteFeed() {
+  return !warmed && canWarmFeed() ? afterLoad() : undefined;
 }
 
 function afterLoad() {
@@ -92,6 +94,7 @@ function afterLoad() {
   const start = () => {
     if (!loaded || document.hidden || !navigator.onLine) return;
     cleanup();
+    warmed = true;
     PortfolioData.getLinks()
       .then(ensureLinkCards)
       .catch(() => {});

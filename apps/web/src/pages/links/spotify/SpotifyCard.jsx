@@ -4,6 +4,7 @@ import '../link-fonts.css';
 import './SpotifyCard.css';
 import { pickImage } from '../../../lib/api.js';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
+import { useOnScreen } from '../../../hooks/useOnScreen.js';
 import { useOnScreenClock } from '../../../hooks/useOnScreenClock.js';
 import { useArtTint } from '../../../hooks/useArtTint.js';
 import { useSpotifyPlayback } from './useSpotifyPlayback.js';
@@ -292,9 +293,11 @@ export function SpotifySimpleCard({ userId }) {
 export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint }) {
   const [collapsed] = useCollapsed(collapsedKey('sp'));
   // A collapsed card polls nothing; the last response stays put for re-expand.
+  const cardRef = useRef(null);
   const { data, readProgress, loading, error } = useSpotifyPlayback(
     collapsed ? null : apiEndpoint,
     useCardFeed('spotify'),
+    useOnScreen(cardRef, '200px'),
   );
   const [tab, setTab] = useState('recent');
   const id = useId();
@@ -319,7 +322,7 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
     event.currentTarget.parentElement.children[next].focus();
   }
   return (
-    <article className="sp-card link-card" aria-label="Spotify listening activity">
+    <article className="sp-card link-card" ref={cardRef} aria-label="Spotify listening activity">
       <CardHeader id="sp" label="Spotify" href={href} />
       <CardBody id="sp" collapsed={collapsed}>
         {profile && (

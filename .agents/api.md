@@ -156,7 +156,7 @@ images, data requests, and the live presence socket go through the API.
 | `/projects` | Whole projects page in one response, from an hourly persisted snapshot; 5 minutes. `host=github,gitlab` keeps only those hosts' sections |
 | `/gitlab` | 1 hour, configured GitLab account only; the last good answer is kept and served if GitLab fails. An account that was renamed is found under its new name |
 | `/gitlab/contributions` | 1 hour; the account's activity calendar for the last 12 months, in the same shape as `/github/contributions`. GitLab does not serve it cross-origin, so the card can only draw it through this route |
-| `/media/<provider>/<asset>` | 24 hours, allowlisted raster image proxy |
+| `/media/<provider>/<asset>` | 30 days, allowlisted raster image proxy |
 
 The site requests `/site?include=…&spotify=library` after the initial load or
 on demand. The cache path includes the sorted, validated card selection because

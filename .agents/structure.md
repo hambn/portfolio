@@ -133,14 +133,21 @@ src/
 ├─ hooks/               useMediaQuery, useCollapsed, useCopy, usePolledJSON,
 │                       useCardSource (API first, provider as fallback),
 │                       useContent (one piece of content: data, error, retry),
+│                       useOnScreen (is this element in view),
 │                       useOnScreenClock (ticks only while its element shows),
+│                       useNavDock (has a sticky bar reached the nav, for
+│                       components/nav-dock.css),
 │                       usePresence (keeps a popover mounted while it closes),
 │                       useDismiss (Escape or a press outside), useFlip (a
 │                       filtered or sorted list slides into its new order),
 │                       useArtTint (a colour from a cover or an avatar)
 ├─ components/
 │  ├─ Shell.jsx         page frame: skip link + Nav + #content
-│  ├─ Nav.jsx           top nav, search button + theme toggle (core.css)
+│  ├─ Nav.jsx           top nav, search button + theme toggle (core.css); its
+│  │                    surface and hairline fade in with the scroll, the same
+│  │                    on every page
+│  ├─ nav-dock.css      a sticky bar flowing out of the nav, for the links bar
+│  │                    and the projects host headers (hooks/useNavDock.js)
 │  ├─ Keys.jsx          keyboard shortcuts (g h/p/b/l/r, j/k, /, [ ], t, c, ?) + their footer panel
 │  ├─ Footer.jsx        build commit, the shell and Keys buttons
 │  ├─ Palette.jsx       command palette (ctrl/cmd+k or :), lazy-loaded with palette.css;
@@ -185,9 +192,8 @@ src/
 │     │                 body that is inert while folded
 │     ├─ cardJump.js    scroll to a card and open it; fold or open them all
 │     ├─ JumpBar.jsx    every service at a glance; jumps to a card or folds it
-│     ├─ useIsland.js   docks that sheet into the nav and folds it to a strip of
-│     │                 logos as the page scrolls, never on a timer (shape and
-│     │                 the steps of the fold: islandShape.js)
+│     │                 (joins the nav through useNavDock; the strip of logos
+│     │                 it closes to is the same elements, moved by transform)
 │     ├─ LinksFeed.jsx  asks lib/siteFeed.js for the cards not already fresh;
 │     │                 seeds every card (useCardFeed) so it needs no request
 │     ├─ link-cards.css  shared card header geometry for every provider card
@@ -195,7 +201,9 @@ src/
 │     └─ <provider>/    Email, Discord, Telegram, X, GitHub, GitLab,
 │                       LinkedIn, Spotify, Steam (JSX + CSS per folder;
 │                       gitlab/fonts/ holds a latin subset of GitLab Sans;
-│                       spotify/ adds useSpotifyPlayback.js + playbackClock.js;
+│                       spotify/ adds useSpotifyPlayback.js, playbackClock.js
+│                       and listening.js, which hears of a new track from the
+│                       Discord socket;
 │                       discord/ useLanyardPresence.js, the live socket,
 │                       email/ useDraft.js, the unsent message,
 │                       github/ octicons.js, the MIT Octicon paths)
@@ -221,7 +229,8 @@ with `apps/`, `packages/` or `content/`.
   on hover, focus, touch or navigation. It does not wait for live data. The
   keyboard prefix and command palette call `warmLightPages()` for smaller
   chunks. The only automatic warm-up is a shared JSON feed after load
-  (`warmSiteFeed` in `lib/siteFeed.js`), skipped on Save-Data and 2G.
+  (`warmSiteFeed` in `lib/siteFeed.js`), once a visit, skipped on Save-Data and
+  2G and on posts and the resume, which show none of it.
   The public Links directory is inlined to avoid a preliminary config request.
   Scrolling a page should not download other pages, posts or provider images.
   `preloadPage(page, { recover: true })` is for a page about to be shown (entry
@@ -244,7 +253,12 @@ with `apps/`, `packages/` or `content/`.
   phone, so measure and update it when a card's height changes, along with the
   card's `is-pending` height. Anything that counts seconds uses
   `useOnScreenClock` in a component of its own, so a tick never renders a whole
-  card, and nothing is blurred behind the bar on phones.
+  card. The nav and the bars joined to it are solid: nothing is blurred behind
+  them, and they move by transform only.
+- **Every `/api/*` request counts against the Worker's daily allowance**, cached
+  images included. A card polls only while it is on screen (`useOnScreen`) and
+  the tab is visible, no more often than its data changes, and never retries
+  because it was scrolled past. Prefer a socket already open to another poll.
 - **Navigation never waits on an animation.** `App.jsx` swaps the route in the
   frame after the click and the new page fades in with CSS (`page-in` in
   `core.css`, opacity only, 180ms). Do not wrap a route change in a view

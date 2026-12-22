@@ -4,7 +4,7 @@ import '../link-fonts.css';
 import './DiscordCard.css';
 // Uses the API profile endpoint and its live presence relay, and Lanyard
 // itself when the API is not configured or cannot be reached.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { decorationUrl } from '@portfolio/shared/discord';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
 import { useCardSource } from '../../../hooks/useCardSource.js';
@@ -13,6 +13,7 @@ import { useArtTint } from '../../../hooks/useArtTint.js';
 import { useOnScreenClock } from '../../../hooks/useOnScreenClock.js';
 import Icon from '../../../components/Icon.jsx';
 import { useCardFeed } from '../LinksFeed.jsx';
+import { reportListening } from '../spotify/listening.js';
 import { useLanyardPresence } from './useLanyardPresence.js';
 import { CardBody, CardHeader } from '../CardFrame.jsx';
 import { collapsedKey } from '../cardJump.js';
@@ -197,6 +198,10 @@ const hasUser = (data) => Boolean(data?.username || data?.discord_user?.username
 export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint }) {
   const [collapsed] = useCollapsed(collapsedKey('dc'));
   const lanyardData = useLanyardPresence(userId, !collapsed, Boolean(apiEndpoint));
+  const listening = lanyardData && (lanyardData.spotify?.track_id || '');
+  useEffect(() => {
+    if (listening != null) reportListening(listening);
+  }, [listening]);
   const direct = useMemo(() => (userId ? lanyardDirect(userId) : null), [userId]);
   // While the socket is delivering presence, polling would only repeat it; a
   // dropped socket clears lanyardData and polling picks up again at once.
@@ -205,7 +210,7 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
     seed: useCardFeed('discord'),
     direct,
     enabled: !collapsed && !lanyardData,
-    intervalMs: 30000,
+    intervalMs: 60000,
     valid: hasUser,
   });
 

@@ -135,8 +135,9 @@
 }
 
 /* One panel per git host: a titled strip, and its repositories inside the
- * frame. The strip follows the rows down under the nav, so a long list always
- * says whose it is. A host with nothing to list is not rendered. */
+ * frame. The strip follows the rows down and joins the nav there
+ * (components/nav-dock.css), so a long list always says whose it is. A host
+ * with nothing to list is not rendered. */
 .projects-host {
   margin-top: 28px;
   border: 1px solid var(--border);
@@ -147,16 +148,28 @@
 }
 .projects-host-head {
   position: sticky;
-  top: 56px;
-  z-index: 2;
+  top: var(--nav-h);
+  /* between the nav's edge and its surface */
+  z-index: 49;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 52px;
-  padding: 0 18px;
-  border-bottom: 1px solid var(--border);
-  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  height: 53px;
+  /* Over the frame's own top edge, which it draws again. The margin below,
+     which the list takes back, has it leave before the frame's round foot. */
+  margin: -1px -1px var(--radius-lg);
+  padding: 0 19px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--background-subtle);
+  transition: border-radius var(--transition-fast);
+}
+.projects-host-head[data-docked] {
+  border-top-color: transparent;
+  border-radius: 0;
+}
+.projects-host-head + .repo-list {
+  margin-top: calc(-1 * var(--radius-lg));
 }
 .projects-host-head > .icon {
   font-size: 20px;
@@ -416,8 +429,7 @@
     min-height: 36px;
   }
   .projects-host-head {
-    top: 52px;
-    padding: 0 14px;
+    padding: 0 15px;
   }
   .repo-row {
     flex-direction: column;

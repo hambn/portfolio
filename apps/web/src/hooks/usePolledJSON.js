@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from 'react';
  * Requests are also suspended while the tab is hidden: a backgrounded tab does
  * nothing until it comes back, then fetches at once only if a poll came due
  * while it was away (an hourly card seen a minute ago just re-arms its timer).
+ * `paused` does the same for a card that is off screen: it still takes its
+ * seed, but makes no request of its own until it is back in view.
  *
  * `seed` (from useCardFeed) lets the one batch /site response stand in for the
  * initial request. While it is 'pending' the hook waits rather than racing the
@@ -16,7 +18,7 @@ import { useEffect, useRef, useState } from 'react';
  * request at all. Saved profiles remain visible during a refresh. Failed
  * batches have their own retries before the direct provider fallback runs.
  */
-export function usePolledJSON(url, intervalMs, onData, seed) {
+export function usePolledJSON(url, intervalMs, onData, seed, paused = false) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const cb = useRef(onData);
@@ -24,6 +26,9 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
   // Read at effect time, not render time: only `generation` re-runs the effect.
   const seedRef = useRef(seed);
   seedRef.current = seed;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const resumeRef = useRef(null);
   const generation = seed?.generation ?? 0;
   const seedStatus = seed?.status ?? 'missing';
   useEffect(() => {
@@ -43,14 +48,15 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
     let controller = null;
     let timer = null;
     let pending = false;
-    let lastSuccess = 0;
+    let lastTry = 0;
 
     const load = () => {
       if (pending) return;
       clearTimeout(timer);
       // Hidden tabs wait for visibilitychange instead of leaving a timer armed.
-      if (document.hidden) return;
+      if (document.hidden || pausedRef.current) return;
       pending = true;
+      lastTry = Date.now();
       const requestController = new AbortController();
       controller = requestController;
       const isInitial = firstRequest;
@@ -76,7 +82,6 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
           if (!alive || requestController.signal.aborted) return;
           cb.current(data, isInitial);
           firstRequest = false;
-          lastSuccess = Date.now();
           if (isInitial) setLoading(false);
           setError(null);
         })
@@ -101,7 +106,7 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
     if (usable) {
       cb.current(fresh.data, true);
       firstRequest = false;
-      lastSuccess = fresh.receivedAt;
+      lastTry = fresh.receivedAt;
       setLoading(false);
       setError(null);
       // Live cards still poll, just starting one interval out instead of now.
@@ -109,39 +114,49 @@ export function usePolledJSON(url, intervalMs, onData, seed) {
     } else if (fresh?.status === 'missing' && fresh.generation > 0) {
       // The batch already retried this card. Do not fan out into one more
       // request per endpoint; let direct providers or the normal poll recover.
+      lastTry = Date.now();
       setLoading(false);
       setError('Card unavailable');
       if (intervalMs > 0) timer = setTimeout(load, intervalMs);
     } else {
       load();
     }
-    const resume = () => {
+    const resume = (event) => {
       // siteFeed owns reconnection for a batch interrupted by going offline.
       if (fresh?.offline) return;
-      if (document.hidden) {
+      if (document.hidden || pausedRef.current) {
         clearTimeout(timer);
         return;
       }
-      if (firstRequest) {
+      // A card that never loaded tries again when the visitor comes back, but
+      // not each time it is scrolled past.
+      if (firstRequest && (event || !lastTry)) {
         load();
         return;
       }
       // A one-shot fetch that already succeeded has nothing to catch up on.
       if (intervalMs <= 0 || pending) return;
-      const due = lastSuccess + intervalMs - Date.now();
+      const due = lastTry + intervalMs - Date.now();
       clearTimeout(timer);
       if (due <= 0) load();
       else timer = setTimeout(load, due);
     };
+    resumeRef.current = resume;
     window.addEventListener('online', resume);
     document.addEventListener('visibilitychange', resume);
     return () => {
       alive = false;
+      resumeRef.current = null;
       clearTimeout(timer);
       window.removeEventListener('online', resume);
       document.removeEventListener('visibilitychange', resume);
       controller?.abort();
     };
   }, [url, intervalMs, generation, seedStatus]);
+  const wasPaused = useRef(paused);
+  useEffect(() => {
+    if (wasPaused.current && !paused) resumeRef.current?.();
+    wasPaused.current = paused;
+  }, [paused]);
   return { loading, error };
 }
