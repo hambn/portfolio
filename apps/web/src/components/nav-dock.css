@@ -1,0 +1,45 @@
+/* nav-dock.css — how a bar joins the nav it has scrolled up to.
+ *
+ * The bar is `position: sticky` between the nav's edge and its surface (see
+ * Top navigation in core.css), in the nav's own colours. hooks/useNavDock.js
+ * marks it data-joined while it touches the nav, and a small rounded corner
+ * then grows out of each side, so the nav's edge flows down into the bar's.
+ * `dock-left` and `dock-right` go on the element that owns that side; it can
+ * be one element with both. The corners move by transform alone. */
+.dock-left,
+.dock-right {
+  --dock-r: 12px;
+}
+.dock-left::before,
+.dock-right::after {
+  content: '';
+  position: absolute;
+  /* on the element's own border, whose corner it replaces */
+  top: -1px;
+  width: calc(var(--dock-r) + 1px);
+  height: calc(var(--dock-r) + 1px);
+  background: radial-gradient(
+    circle at var(--dock-x) 100%,
+    transparent calc(var(--dock-r) - 0.4px),
+    var(--border) calc(var(--dock-r) + 0.1px),
+    var(--border) calc(var(--dock-r) + 0.7px),
+    var(--background-subtle) calc(var(--dock-r) + 1.2px)
+  );
+  transform: scale(0);
+  transition: transform 220ms var(--ease-spring);
+  pointer-events: none;
+}
+.dock-left::before {
+  --dock-x: 0;
+  left: calc(-1px - var(--dock-r));
+  transform-origin: 100% 0;
+}
+.dock-right::after {
+  --dock-x: 100%;
+  right: calc(-1px - var(--dock-r));
+  transform-origin: 0 0;
+}
+:is([data-joined], [data-joined] *):is(.dock-left)::before,
+:is([data-joined], [data-joined] *):is(.dock-right)::after {
+  transform: none;
+}

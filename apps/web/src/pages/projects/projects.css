@@ -135,8 +135,9 @@
 }
 
 /* One panel per git host: a titled strip, and its repositories inside the
- * frame. The strip follows the rows down under the nav, so a long list always
- * says whose it is. A host with nothing to list is not rendered. */
+ * frame. The strip follows the rows down and joins the nav there
+ * (components/nav-dock.css), so a long list always says whose it is. A host
+ * with nothing to list is not rendered. */
 .projects-host {
   margin-top: 28px;
   border: 1px solid var(--border);
@@ -147,28 +148,28 @@
 }
 .projects-host-head {
   position: sticky;
-  /* its top edge on the nav's bottom one, so the two make a single line */
-  top: 55px;
-  z-index: 2;
+  top: var(--nav-h);
+  /* between the nav's edge and its surface */
+  z-index: 49;
   display: flex;
   align-items: center;
   gap: 10px;
   height: 53px;
-  /* Over the frame's own top edge, which it draws again. */
-  margin: -1px -1px 0;
+  /* Over the frame's own top edge, which it draws again. The margin below,
+     which the list takes back, has it leave before the frame's round foot. */
+  margin: -1px -1px var(--radius-lg);
   padding: 0 19px;
-  /* Square and in the page's colour, so the frame and the rows passing under
-     the stuck strip don't show through outside its rounded corners. */
-  background: var(--background);
-}
-.projects-host-head::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--background-subtle);
+  transition: border-radius var(--transition-fast);
+}
+.projects-host-head[data-joined] {
+  border-top-color: transparent;
+  border-radius: 0;
+}
+.projects-host-head + .repo-list {
+  margin-top: calc(-1 * var(--radius-lg));
 }
 .projects-host-head > .icon {
   font-size: 20px;
@@ -428,7 +429,6 @@
     min-height: 36px;
   }
   .projects-host-head {
-    top: 51px;
     padding: 0 15px;
   }
   .repo-row {

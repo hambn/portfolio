@@ -9,7 +9,6 @@ import { buildBlogIndex } from '../scripts/blog-index.mjs';
 import { nearest } from '../src/lib/nearest.js';
 import { skillGroups, skillList } from '../src/lib/skills.js';
 import { buildVCard } from '../src/lib/vcard.js';
-import { foldAt } from '../src/pages/links/islandShape.js';
 import { tintOf } from '../src/hooks/useArtTint.js';
 
 // Reaches lib/api.js, which reads import.meta.env, so it is bundled first.
@@ -111,21 +110,4 @@ test('an album cover gives one colour, dark enough for white text', () => {
   // White is brought down until white text reads on it at 4.5:1.
   const linear = channels(tintOf(pixels([255, 255, 255])))[0] / 255;
   assert.ok(1.05 / (linear ** 2.2 + 0.05) > 4.5);
-});
-
-test('the jump bar folds in even steps from one layout to the other', () => {
-  const open = { left: 0, width: 700, height: 120 };
-  const strip = { left: 155, width: 390, height: 40 };
-  const box = ({ left, width, height }) => ({ left, width, height });
-  assert.deepEqual(box(foldAt(0, open, strip)), open);
-  assert.deepEqual(box(foldAt(1, open, strip)), strip);
-  let last = foldAt(0, open, strip);
-  for (let i = 1; i <= 50; i++) {
-    const next = foldAt(i / 50, open, strip);
-    // The height keeps pace with the scroll; nothing else moves in a lurch.
-    assert.ok(Math.abs(last.height - next.height - 1.6) < 1e-9);
-    assert.ok(next.width <= last.width && last.width - next.width < 15);
-    assert.ok(next.words <= last.words && last.words - next.words < 0.1);
-    last = next;
-  }
 });

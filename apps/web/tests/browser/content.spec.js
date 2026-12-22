@@ -296,7 +296,15 @@ test('the contact form says so when the address is not one', async ({ page }) =>
   await expect(from).toHaveAttribute('aria-invalid', 'true');
   expect(posts).toEqual([]);
 
+  // Every wrong field is named at once, each error next to its own field.
+  await page.getByLabel('Message').fill('hi');
+  await card.locator('button[type="submit"]').click();
+  await expect(card.getByRole('alert')).toHaveCount(2);
+  await expect(page.getByLabel('Message')).toHaveAttribute('aria-invalid', 'true');
+  expect(posts).toEqual([]);
+
   await from.fill('hello@example.com');
+  await page.getByLabel('Message').fill('A message that is long enough.');
   await expect(card.getByRole('alert')).toHaveCount(0);
 });
 

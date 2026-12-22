@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onListeningChange } from './listening.js';
 import { playbackProgress } from './playbackClock.js';
 
-const POLL_MS = 10000;
-const FOCUS_REFRESH_MS = 2000;
-const LIBRARY_MS = 60000;
+// Each check is a request to the Worker, and the clock runs by itself between
+// them. A track is looked at again when it ends; what happens in between
+// usually arrives by listening.js, and these are for when it does not.
+const PLAYING_MS = 30000;
+const IDLE_MS = 60000;
+// A track past its end that is still reported as playing.
+const OVERDUE_MS = 5000;
+// Spotify's own API learns of a change a little after Discord does.
+const HEARD_MS = 1200;
+const FOCUS_REFRESH_MS = 10000;
+const LIBRARY_MS = 10 * 60000;
 // Stop running the clock on from a stale response after a connection failure.
-const STALE_MS = 15000;
+const STALE_MS = 45000;
 
 /**
- * The Spotify data, polled. `readProgress()` is the playing track's position now,
+ * The Spotify data, polled only while the card is `onScreen`.
+ * `readProgress()` is the playing track's position now,
  * for whatever shows it to call on its own clock: keeping it in state here would
  * render the whole card several times a second.
  */
-export function useSpotifyPlayback(endpoint, seed) {
+export function useSpotifyPlayback(endpoint, seed, onScreen) {
   const [data, setData] = useState(null);
   const sampleRef = useRef(null);
   const [loading, setLoading] = useState(Boolean(endpoint));
@@ -21,6 +31,9 @@ export function useSpotifyPlayback(endpoint, seed) {
   // so the first poll can be the small playback-only request.
   const seedRef = useRef(seed);
   seedRef.current = seed;
+  const onScreenRef = useRef(onScreen);
+  onScreenRef.current = onScreen;
+  const resumeRef = useRef(null);
   const generation = seed?.generation ?? 0;
   const seedStatus = seed?.status ?? 'missing';
 
@@ -42,12 +55,18 @@ export function useSpotifyPlayback(endpoint, seed) {
     let failures = 0;
     let retryAt = 0;
     let refreshLibrary = false;
+    const resting = () => document.hidden || !onScreenRef.current;
+    const nextCheck = (now) => {
+      if (!sample?.status.is_playing) return IDLE_MS;
+      const remaining = (sample.status.item?.duration_ms || 0) - playbackProgress(sample, now);
+      return remaining > 0 ? Math.min(PLAYING_MS, remaining + 500) : OVERDUE_MS;
+    };
     const playbackUrl = new URL(endpoint, window.location.href);
     playbackUrl.searchParams.set('playback', '1');
 
     async function poll() {
       clearTimeout(timer);
-      if (disposed || busy || document.hidden) return;
+      if (disposed || busy || resting()) return;
       if (Date.now() < retryAt) {
         timer = setTimeout(poll, retryAt - Date.now());
         return;
@@ -57,7 +76,7 @@ export function useSpotifyPlayback(endpoint, seed) {
       controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
       const full = !library || refreshLibrary || performance.now() - libraryAt >= LIBRARY_MS;
-      let delay = POLL_MS;
+      let delay = IDLE_MS;
       try {
         const started = performance.now();
         const response = await fetch(full ? endpoint : playbackUrl.href, {
@@ -96,7 +115,7 @@ export function useSpotifyPlayback(endpoint, seed) {
           refreshLibrary = true;
         }
         // Library requests may have captured playback seconds earlier. Keep the
-        // existing clock until the immediate playback-only check completes.
+        // existing clock; the next playback-only check sets it again.
         if (full && sample) {
           if (sample.status.context?.uri === incoming.context?.uri) {
             sample = {
@@ -108,7 +127,7 @@ export function useSpotifyPlayback(endpoint, seed) {
           setLoading(false);
           setError(null);
           failures = 0;
-          delay = 0;
+          delay = nextCheck(now);
           return;
         }
         const contextPlaylist =
@@ -128,15 +147,13 @@ export function useSpotifyPlayback(endpoint, seed) {
         setLoading(false);
         setError(null);
         failures = 0;
-        // Recheck shortly after the expected end instead of sitting on a full bar.
-        const remaining = (status.item?.duration_ms || 0) - playbackProgress(sample, now);
-        if (status.is_playing && remaining > 0)
-          delay = Math.max(500, Math.min(POLL_MS, remaining + 150));
-        if (full) delay = 0; // Get a fresh clock after slower profile/library work.
+        // Get a fresh clock after slower profile/library work, and the recent
+        // tracks as soon as they have changed.
+        delay = full || refreshLibrary ? 0 : nextCheck(now);
       } catch (err) {
         if (!disposed) {
           failures += 1;
-          delay = Math.min(30000, POLL_MS * 2 ** Math.min(failures, 4));
+          delay = Math.min(IDLE_MS, 10000 * 2 ** Math.min(failures, 4));
           retryAt = Math.max(retryAt, Date.now() + delay);
           setLoading(false);
           setError(err);
@@ -144,20 +161,31 @@ export function useSpotifyPlayback(endpoint, seed) {
       } finally {
         clearTimeout(timeout);
         busy = false;
-        if (!disposed && !document.hidden)
+        if (!disposed && !resting())
           timer = setTimeout(poll, Math.max(delay, retryAt - Date.now()));
       }
     }
     function resume(event) {
-      if (document.hidden) {
+      if (resting()) {
         clearTimeout(timer);
         return;
       }
-      // Focus fires on every click back into the window; a check that started
-      // a moment ago is as fresh as a new one would be.
-      if (event?.type === 'focus' && performance.now() - lastPollAt < FOCUS_REFRESH_MS) return;
+      // Focus fires on every click back into the window, and the card can be
+      // scrolled past again and again: a check from a moment ago still stands.
+      const since = performance.now() - lastPollAt;
+      if (event?.type !== 'online' && since < FOCUS_REFRESH_MS) {
+        clearTimeout(timer);
+        timer = setTimeout(poll, FOCUS_REFRESH_MS - since);
+        return;
+      }
       void poll();
     }
+    resumeRef.current = resume;
+    const stopListening = onListeningChange(() => {
+      if (resting()) return;
+      clearTimeout(timer);
+      timer = setTimeout(poll, HEARD_MS);
+    });
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('focus', resume);
     window.addEventListener('online', resume);
@@ -184,11 +212,15 @@ export function useSpotifyPlayback(endpoint, seed) {
       disposed = true;
       clearTimeout(timer);
       controller?.abort();
+      resumeRef.current = null;
+      stopListening();
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('focus', resume);
       window.removeEventListener('online', resume);
     };
   }, [endpoint, generation, seedStatus]);
+
+  useEffect(() => resumeRef.current?.(), [onScreen]);
 
   const readProgress = useCallback(() => {
     const sample = sampleRef.current;

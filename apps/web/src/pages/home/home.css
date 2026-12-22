@@ -130,27 +130,39 @@
   font-size: var(--text-sm);
 }
 
-/* The tools, one row per area, on the same two columns. */
+/* The tools, one ruled row per area, on the same two columns: the area in the
+   accent colour, every tool in one text colour. */
 .stack {
-  display: grid;
-  gap: 8px;
+  --stack-label: 160px;
+  margin: 0;
   font-size: var(--text-sm);
 }
 .stack-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
-  color: var(--foreground-muted);
+  gap: 4px 20px;
+  /* a second line starts under the tools, not under the area */
+  padding: 10px 0 10px var(--stack-label);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--foreground);
+}
+.stack-row:first-child {
+  padding-top: 0;
+}
+.stack-row:last-child {
+  border-bottom: 0;
 }
 .stack dt {
-  width: 142px;
-  color: var(--foreground-subtle);
+  width: var(--stack-label);
+  /* the tools' gap comes out of its own column */
+  margin: 0 -20px 0 calc(-1 * var(--stack-label));
+  color: var(--primary-text);
 }
 .stack dd {
   margin: 0;
 }
 .stack a {
-  color: var(--foreground);
+  color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-underline-offset: 4px;
@@ -611,11 +623,13 @@
     font-size: var(--text-xs);
     line-height: 1.6;
   }
-  .stack dt {
-    width: 100%;
-    font-size: var(--text-xs);
-  }
   .stack {
-    gap: 14px;
+    --stack-label: 128px;
+  }
+  .stack-row {
+    column-gap: 16px;
+  }
+  .stack dt {
+    margin-right: -16px;
   }
 }

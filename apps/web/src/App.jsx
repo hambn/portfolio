@@ -6,7 +6,7 @@ import ErrorState from './components/ErrorState.jsx';
 import NotFound from './components/NotFound.jsx';
 import { pageComponent, pageOf, prepareRoute } from './pages/index.js';
 import { canPrefetch, currentRoute, routeOf } from './lib/router.js';
-import { warmSiteFeed } from './lib/siteFeed.js';
+import { recoverSiteFeed, warmSiteFeed } from './lib/siteFeed.js';
 
 // How long a navigation waits for the next page's code before showing the
 // loading state in its place.
@@ -71,8 +71,13 @@ export default function App({ initialRoute, initialPage }) {
   }, []);
 
   // Share one non-blocking data batch with subsequent routes, including touch
-  // navigation where there may be no time between intent and the tap.
-  useEffect(warmSiteFeed, []);
+  // navigation where there may be no time between intent and the tap. Someone
+  // reading a post or the resume may never need it, and every request counts
+  // against the Worker's daily allowance; a link to a page that does need it
+  // asks for it when pointed at.
+  const readsFeed = page !== 'blog' && page !== 'resume';
+  useEffect(() => (readsFeed ? warmSiteFeed() : undefined), [readsFeed]);
+  useEffect(recoverSiteFeed, []);
 
   // Register WebMCP tools once the app mounts when the browser supports it.
   useEffect(() => {

@@ -3,8 +3,9 @@ import { EXTERNAL } from '../../../lib/external.js';
 // DM Sans stands in for Steam's own Motiva Sans.
 import '../link-fonts.css';
 import './SteamCard.css';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
+import { useOnScreen } from '../../../hooks/useOnScreen.js';
 import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { CardBody, CardHeader } from '../CardFrame.jsx';
@@ -281,6 +282,9 @@ function StSimpleCard({ href, handle }) {
   );
 }
 
+// What is being played changes over minutes, not seconds.
+const POLL_MS = 120000;
+
 export const SteamCard = React.memo(function SteamCard({ handle, url, apiEndpoint }) {
   const [data, setData] = useState(null);
   const [collapsed] = useCollapsed(collapsedKey('st'));
@@ -288,17 +292,20 @@ export const SteamCard = React.memo(function SteamCard({ handle, url, apiEndpoin
     data?.profileUrl ||
     url ||
     (handle ? `https://steamcommunity.com/id/${handle}/` : 'https://steamcommunity.com');
+  const cardRef = useRef(null);
+  const onScreen = useOnScreen(cardRef, '200px');
   const { error } = usePolledJSON(
     collapsed ? null : apiEndpoint,
-    60000,
+    POLL_MS,
     setData,
     useCardFeed('steam'),
+    !onScreen,
   );
 
   if (!apiEndpoint) return <StSimpleCard href={profileUrl} handle={handle} />;
 
   return (
-    <div className="st-card link-card">
+    <div className="st-card link-card" ref={cardRef}>
       <CardHeader id="st" label="Steam" href={profileUrl} />
 
       <CardBody id="st" collapsed={collapsed}>

@@ -10,11 +10,12 @@
 // rate-limited git host is never something a visitor waits on. When the API
 // itself cannot be reached, the visitor's browser lists the hosts directly
 // (directProjects.js), so the page still fills in.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GIT_HOSTS, featuredProjects, projectAccounts } from '@portfolio/shared/projects';
 import { PortfolioData } from '../../lib/data.js';
 import { useContent } from '../../hooks/useContent.js';
 import { useFlip } from '../../hooks/useFlip.js';
+import { useNavDock } from '../../hooks/useNavDock.js';
 import { ago } from '../../lib/ago.js';
 import { ensureCards, ensureProjects, useSiteCard } from '../../lib/siteFeed.js';
 import { storage } from '../../lib/storage.js';
@@ -215,6 +216,30 @@ function PendingRows() {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** A host's titled strip, which joins the nav while its rows pass under it. */
+function HostHead({ section }) {
+  const ref = useRef(null);
+  useNavDock(ref);
+  return (
+    <header className="projects-host-head dock-left dock-right" ref={ref}>
+      <Icon name={section.host} />
+      <h2 id={`projects-${section.host}`}>{hostLabel(section.host)}</h2>
+      <a
+        className="projects-account"
+        href={section.url}
+        target="_blank"
+        rel="noopener noreferrer me"
+      >
+        @{section.username}
+        <Icon name="arrow-up-right" className="icon-nudge is-out" />
+      </a>
+      <span className="projects-count">
+        {section.repos.length} {section.repos.length === 1 ? 'repo' : 'repos'}
+      </span>
+    </header>
   );
 }
 
@@ -436,22 +461,7 @@ export default function Projects() {
             className="projects-host"
             aria-labelledby={`projects-${section.host}`}
           >
-            <header className="projects-host-head">
-              <Icon name={section.host} />
-              <h2 id={`projects-${section.host}`}>{hostLabel(section.host)}</h2>
-              <a
-                className="projects-account"
-                href={section.url}
-                target="_blank"
-                rel="noopener noreferrer me"
-              >
-                @{section.username}
-                <Icon name="arrow-up-right" className="icon-nudge is-out" />
-              </a>
-              <span className="projects-count">
-                {section.repos.length} {section.repos.length === 1 ? 'repo' : 'repos'}
-              </span>
-            </header>
+            <HostHead section={section} />
             <ul className="repo-list">
               {section.repos.map((repo) => (
                 <RepoRow key={repo.id} repo={repo} />

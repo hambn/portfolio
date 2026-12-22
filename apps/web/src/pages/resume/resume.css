@@ -222,6 +222,7 @@
    its own title/date header above the resume. */
 @media print {
   .site-nav,
+  .site-shell::before,
   .site-footer,
   .skip-link,
   .resume-print-btn,

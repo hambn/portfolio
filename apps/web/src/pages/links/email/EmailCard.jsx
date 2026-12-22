@@ -24,7 +24,7 @@ const MESSAGES = {
   mail_paused: 'The form is at its daily limit. Please use your mail app instead.',
   contact_not_configured: 'The form is offline right now — use your mail app instead.',
 };
-// The answers that are about one field, and which one. They are shown there.
+// The answers that are about one field, and which one. They are shown under it.
 const FIELD_OF = {
   missing_from: 'from',
   invalid_from: 'from',
@@ -55,7 +55,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
   const [{ from, subject, body }, change, saved] = useDraft();
   const [honeypot, setHoneypot] = useState('');
   const [status, setStatus] = useState(null); // { kind: 'error' | 'sent', text }
-  const [problem, setProblem] = useState(null); // a key of FIELD_OF
+  const [problems, setProblems] = useState({}); // field -> a key of FIELD_OF
   const fromRef = useRef(null);
   const messageRef = useRef(null);
   const [sending, setSending] = useState(false);
@@ -107,28 +107,34 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
   const query = fields.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
   const mailto = `mailto:${to}${query && `?${query}`}`;
 
-  // Says what is wrong under the field itself, and goes there.
-  const refuse = (error) => {
+  const mark = (field, error) => setProblems((now) => ({ ...now, [field]: error }));
+  // Says what is wrong under each field it is about, and goes to the first.
+  const refuse = (errors) => {
     setStatus(null);
-    setProblem(error);
-    (FIELD_OF[error] === 'from' ? fromRef : messageRef).current?.focus();
+    setProblems(Object.fromEntries(errors.map((error) => [FIELD_OF[error], error])));
+    (FIELD_OF[errors[0]] === 'from' ? fromRef : messageRef).current?.focus();
   };
-  // Leaving the address half-written says so there and then. On the way to a
-  // button it waits: Send checks for itself, and the row growing under the
-  // pointer would move the button away from the click.
-  const checkFrom = (e) => {
-    if (e.relatedTarget?.closest('.em-actions')) return;
-    if (from.trim() && !isAddress(from)) setProblem('invalid_from');
+  // Leaving a field half-written says so there and then. On the way to a button
+  // it waits: Send checks for itself, and the row growing under the pointer
+  // would move the button away from the click.
+  const leaving = (check) => (e) => {
+    if (!e.relatedTarget?.closest('.em-actions')) check();
   };
+  const checkFrom = leaving(() => {
+    if (from.trim() && !isAddress(from)) mark('from', 'invalid_from');
+  });
+  const checkMessage = leaving(() => {
+    if (body.trim() && !longEnough(body)) mark('message', 'message_too_short');
+  });
   // `text` is under the field, with the id that ties the two together.
   const problemAt = (field) => {
-    if (FIELD_OF[problem] !== field) return null;
+    if (!problems[field]) return null;
     const id = `${fromId}-${field}-problem`;
     return {
       props: { 'aria-invalid': true, 'aria-describedby': id },
       text: (
         <p id={id} role="alert" className="em-problem">
-          {MESSAGES[problem]}
+          {MESSAGES[problems[field]]}
         </p>
       ),
     };
@@ -139,12 +145,14 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
   const send = async (e) => {
     e.preventDefault();
     if (sending) return;
-    if (!from.trim()) return refuse('missing_from');
-    if (!isAddress(from)) return refuse('invalid_from');
-    if (!longEnough(body)) return refuse('message_too_short');
+    const wrong = [
+      !from.trim() ? 'missing_from' : !isAddress(from) && 'invalid_from',
+      !longEnough(body) && 'message_too_short',
+    ].filter(Boolean);
+    if (wrong.length) return refuse(wrong);
     setSending(true);
     setStatus(null);
-    setProblem(null);
+    setProblems({});
     const submit = async () => {
       const form = await freshToken();
       const response = await fetch(apiUrl('/contact'), {
@@ -171,7 +179,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
         setStatus({ kind: 'sent', text: 'Sent — I’ll reply to ' + from.trim() + '.' });
         change({ subject: '', body: '' });
       } else {
-        if (FIELD_OF[data.error]) refuse(data.error);
+        if (FIELD_OF[data.error]) refuse([data.error]);
         else setStatus({ kind: 'error', text: MESSAGES[data.error] || FALLBACK });
         void mint();
       }
@@ -234,8 +242,8 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
                 const { value } = e.target;
                 change({ from: value });
                 // A half-written address stays marked until it is whole.
-                const halfway = problem === 'invalid_from' && value && !isAddress(value);
-                if (fromProblem && !halfway) setProblem(null);
+                const halfway = problems.from === 'invalid_from' && value && !isAddress(value);
+                if (fromProblem && !halfway) mark('from', null);
               }}
               onBlur={checkFrom}
               className="em-row-field"
@@ -280,7 +288,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
               onChange={(e) => setHoneypot(e.target.value)}
             />
           </div>
-          <div className="em-message">
+          <div className={`em-field-row em-message${messageProblem ? ' is-wrong' : ''}`}>
             <textarea
               ref={messageRef}
               name="message"
@@ -293,13 +301,14 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
               required
               onChange={(e) => {
                 change({ body: e.target.value });
-                if (messageProblem && longEnough(e.target.value)) setProblem(null);
+                if (messageProblem && longEnough(e.target.value)) mark('message', null);
               }}
+              onBlur={checkMessage}
               className="em-row-field em-body-field"
               {...messageProblem?.props}
             />
-            {messageProblem?.text}
           </div>
+          {messageProblem?.text}
           <div className="em-actions">
             <button type="submit" disabled={sending} className="em-send" title="Send (Ctrl+Enter)">
               {sending ? 'Sending…' : 'Send'}
@@ -316,7 +325,7 @@ export const EmailCard = React.memo(function EmailCard({ address }) {
               onClick={() => {
                 change({ from: '', subject: '', body: '' });
                 setStatus(null);
-                setProblem(null);
+                setProblems({});
               }}
             >
               <svg

@@ -12,7 +12,7 @@
     .blog-progress {
       display: block;
       position: fixed;
-      top: 55px;
+      top: var(--nav-h);
       left: 0;
       right: 0;
       height: 2px;
@@ -23,11 +23,6 @@
       pointer-events: none;
       animation: blog-progress-fill linear both;
       animation-timeline: scroll(root block);
-    }
-    @media (max-width: 639px) {
-      .blog-progress {
-        top: 51px;
-      }
     }
   }
 }

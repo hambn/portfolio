@@ -284,74 +284,61 @@ html.theme-switching *::after {
 /* ── Top navigation ──
  * The bar is static chrome, so it's described once here instead of as style
  * objects React rebuilds on every render. Keeping it out of the markup is also
- * why the mobile overrides below need no !important to win. */
+ * why the mobile overrides below need no !important to win.
+ *
+ * Its surface and its bottom edge are separate layers. The edge lies under
+ * anything that docks into the nav (components/nav-dock.css) and the surface
+ * lies over it, so a docked bar covers the edge where it touches and the two
+ * read as one shape. Both are solid: a docked bar can match them exactly, and
+ * nothing behind them has to be blurred again on every scrolled frame. */
+:root {
+  --nav-h: 56px;
+}
 .site-nav {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 56px;
-  /* frosted, so the page reads as scrolling under the bar */
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--blur-glass);
-  backdrop-filter: var(--blur-glass);
-  border-bottom: 1px solid var(--hairline);
+  height: var(--nav-h);
   z-index: 50;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-/* At the very top there is nothing under the bar, so it has no edge; the glass
- * and the hairline come in over the first scrolled pixels. A page too short to
+.site-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--background-subtle);
+}
+.site-shell::before {
+  content: '';
+  position: fixed;
+  top: var(--nav-h);
+  left: 0;
+  right: 0;
+  height: 1px;
+  z-index: 48;
+  background: var(--border);
+  pointer-events: none;
+}
+/* At the very top there is nothing under the bar, so it is bare; the surface
+ * and the edge come in over the first scrolled pixels. A page too short to
  * scroll has no timeline and keeps the bare bar. */
 @supports (animation-timeline: scroll()) {
-  .site-nav:not([data-island]) {
-    background: transparent;
-    border-bottom-color: transparent;
+  .site-nav::before,
+  .site-shell::before {
+    opacity: 0;
     animation: nav-settle linear both;
     animation-timeline: scroll(root);
     animation-range: 0 48px;
   }
   @keyframes nav-settle {
     to {
-      background-color: var(--glass);
-      border-bottom-color: var(--hairline);
+      opacity: 1;
     }
   }
-}
-/* A page that docks a bar into the nav (links) sets data-island and draws one
- * shape for both: the glass moves to .nav-surface, clipped to that shape, and
- * the edge to .nav-edge, so the nav and the bar are a single surface. */
-.nav-surface,
-.nav-edge {
-  display: none;
-}
-.site-nav[data-island] {
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-bottom-color: transparent;
-}
-.site-nav[data-island] .nav-surface,
-.site-nav[data-island] .nav-edge {
-  display: block;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  z-index: -1;
-  pointer-events: none;
-}
-.site-nav[data-island] .nav-surface {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--blur-glass);
-  backdrop-filter: var(--blur-glass);
-}
-.site-nav[data-island] .nav-edge {
-  overflow: visible;
-}
-.nav-edge-line {
-  fill: var(--hairline);
 }
 .nav-group {
   display: flex;
@@ -714,8 +701,10 @@ html.theme-switching *::after {
   animation: page-in var(--duration-base) 220ms both;
 }
 @media (max-width: 639px) {
+  :root {
+    --nav-h: 52px;
+  }
   .site-nav {
-    height: 52px;
     justify-content: space-between;
     padding: 0 10px;
     gap: 2px;

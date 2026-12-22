@@ -129,6 +129,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-top: 14px;
 }
 .em-body-field {
   resize: vertical;
@@ -257,7 +258,8 @@
   cursor: progress;
 }
 .em-message {
-  margin: 10px 0 14px;
+  padding: 10px 0 6px;
+  border-bottom: 1px solid var(--em-div);
 }
 .em-card .em-row-field:focus-visible {
   outline: none;
