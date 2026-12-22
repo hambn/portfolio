@@ -5,18 +5,23 @@
  * marks it data-docked while it touches the nav, and a small rounded corner
  * then grows out of each side, so the nav's edge flows down into the bar's.
  * `dock-left` and `dock-right` go on the element that owns that side; it can
- * be one element with both. The corners move by transform alone. */
+ * be one element with both; if its border is drawn by something inside it, it
+ * sets --dock-border to 0px. The corners move by transform alone. */
 .dock-left,
 .dock-right {
   --dock-r: 12px;
+  /* the element's own border, which a corner has to reach out over */
+  --dock-border: 1px;
 }
 .dock-left::before,
 .dock-right::after {
   content: '';
   position: absolute;
-  /* on the element's own border, whose corner it replaces */
-  top: -1px;
-  width: calc(var(--dock-r) + 1px);
+  /* over the bar's side border, which it bends out into the nav's edge */
+  z-index: 1;
+  top: calc(-1 * var(--dock-border));
+  /* the side border and a pixel more, for a bar that lands between two pixels */
+  width: calc(var(--dock-r) + 2px);
   height: calc(var(--dock-r) + 1px);
   background: radial-gradient(
     circle at var(--dock-x) 100%,
@@ -31,12 +36,12 @@
 }
 .dock-left::before {
   --dock-x: 0;
-  left: calc(-1px - var(--dock-r));
+  left: calc(-1 * var(--dock-border) - var(--dock-r));
   transform-origin: 100% 0;
 }
 .dock-right::after {
   --dock-x: 100%;
-  right: calc(-1px - var(--dock-r));
+  right: calc(-1 * var(--dock-border) - var(--dock-r));
   transform-origin: 0 0;
 }
 :is([data-docked], [data-docked] *):is(.dock-left)::before,

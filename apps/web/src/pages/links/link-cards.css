@@ -235,7 +235,8 @@
 }
 /* The sheet's surface, in halves. A half moves across and its panel moves up,
    under the nav, so the corners from nav-dock.css can stay at the nav's edge. */
-.links-jump-half {
+.links-jump .links-jump-half {
+  --dock-border: 0px;
   position: absolute;
   top: 0;
   bottom: 0;
