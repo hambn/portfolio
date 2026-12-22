@@ -164,7 +164,7 @@
   background: var(--background-subtle);
   transition: border-radius var(--transition-fast);
 }
-.projects-host-head[data-joined] {
+.projects-host-head[data-docked] {
   border-top-color: transparent;
   border-radius: 0;
 }

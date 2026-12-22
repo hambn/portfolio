@@ -1,10 +1,9 @@
 // JumpBar.jsx — every service at a glance: its name and what is happening there
-// now. The sheet sits under the page title, slides up beneath the nav as the
-// page scrolls and, once only its foot is left showing, gathers into a strip of
-// logos there. All of that is drawn in link-cards.css; hooks/useNavDock.js says
-// when. An entry brings its card into view and opens it; pressed again while
-// that card is in place, it shuts the card without moving. The number keys press
-// them too (Keys.jsx).
+// now. The sheet sits under the page title and, when the page has scrolled it up
+// to the nav, folds into a strip of logos there. All of that is drawn in
+// link-cards.css; hooks/useNavDock.js says when. An entry brings its card into
+// view and opens it; pressed again while that card is in place, it shuts the
+// card without moving. The number keys press them too (Keys.jsx).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavDock } from '../../hooks/useNavDock.js';
 import { writeCollapsed } from '../../lib/cardState.js';
@@ -19,25 +18,26 @@ import { useCardSummary } from './cardSummary.js';
 const HOLD_MS = 900;
 // Where the eye reads from: just under the docked strip.
 const READING_LINE = 130;
-// The sheet's columns; link-cards.css lays out the same number.
+// The most columns the sheet has room for.
 const COLUMNS = 5;
 
 // Where an entry sits in the sheet and in the strip, for the stylesheet to work
-// out the way from one to the other.
-const place = (index) => ({
+// out the way from one to the other. The sheet fills a column at a time, so the
+// entries of a column are neighbours in the strip and none has to cross another.
+const place = (index, rows) => ({
   '--i': index,
-  '--col': index % COLUMNS,
-  '--row': Math.floor(index / COLUMNS),
+  '--col': Math.floor(index / rows),
+  '--row': index % rows,
 });
 
-const Entry = React.memo(function Entry({ card, index, open, onPress }) {
+const Entry = React.memo(function Entry({ card, index, rows, open, onPress }) {
   const live = useCardSummary(card.id);
   return (
     <button
       type="button"
       className="links-jump-item"
       data-svc={card.id}
-      style={place(index)}
+      style={place(index, rows)}
       aria-label={card.label}
       title={live ? `${card.label}: ${live.text}` : card.label}
       aria-expanded={open}
@@ -69,6 +69,7 @@ export default function JumpBar({ cards }) {
   const allCollapsed = collapsed.length === cards.length;
   const active = cards.findIndex((card) => card.id === activeId);
   const count = cards.length + 1;
+  const rows = Math.ceil(count / COLUMNS);
 
   // Mark whichever card sits closest to the reading line.
   useEffect(() => {
@@ -132,7 +133,7 @@ export default function JumpBar({ cards }) {
       className="links-jump"
       ref={barRef}
       aria-label="link cards"
-      style={{ '--count': count, '--rows': Math.ceil(count / COLUMNS) }}
+      style={{ '--count': count, '--rows': rows, '--cols': Math.ceil(count / rows) }}
     >
       {/* The sheet's surface, in two halves that close in on the strip. */}
       <span className="links-jump-half is-left dock-left" aria-hidden="true" />
@@ -148,6 +149,7 @@ export default function JumpBar({ cards }) {
           key={card.id}
           card={card}
           index={index}
+          rows={rows}
           open={!collapsed.includes(card.id)}
           onPress={press}
         />
@@ -155,7 +157,7 @@ export default function JumpBar({ cards }) {
       <button
         type="button"
         className="links-jump-item links-jump-all"
-        style={place(cards.length)}
+        style={place(cards.length, rows)}
         title={allCollapsed ? 'Expand all' : 'Collapse all'}
         aria-label={allCollapsed ? 'Expand all cards' : 'Collapse all cards'}
         onClick={() => setAllCollapsed(cards, !allCollapsed)}

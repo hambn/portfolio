@@ -195,14 +195,16 @@
 }
 
 /* ── Jump bar ──
- * A sheet of services under the page title. Scrolling slides it up beneath the
- * nav at the page's own pace, nothing more, until only its foot is showing;
- * there it sticks, and its logos gather in that foot as a strip. The gathering
- * is one short transition of transforms and opacity, which the compositor runs
- * by itself, so it stays smooth while a phone is busy with the cards below. The
- * bar keeps the sheet's height throughout, so nothing under it ever moves.
+ * A sheet of services under the page title. The moment its top edge reaches the
+ * nav it stops there and folds into a strip of logos hanging from the nav; when
+ * the page comes back down it unfolds into the space it left. It is always one
+ * or the other: nothing is ever cut off by the nav's edge. The fold is one short
+ * transition of transforms and opacity, which the compositor runs by itself, so
+ * it stays smooth while a phone is busy with the cards below. The bar keeps the
+ * sheet's height throughout, so nothing under it ever moves.
  *
- * JumpBar.jsx sets --count, --rows and each entry's place; the rest is here. */
+ * JumpBar.jsx sets --count, --rows, --cols and each entry's place; the rest is
+ * here. */
 .links-jump {
   --pad: 7px;
   --gap: 2px;
@@ -215,58 +217,54 @@
   --sheet-h: calc(2 * var(--pad) + var(--rows) * var(--item-h) + (var(--rows) - 1) * var(--gap));
   --gather: 300ms var(--ease-spring);
   position: sticky;
-  top: calc(var(--nav-h) + var(--strip-h) - var(--sheet-h));
+  top: var(--nav-h);
   /* between the nav's edge and its surface */
   z-index: 49;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: var(--item-h);
+  grid-template: repeat(var(--rows), var(--item-h)) / repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-flow: column;
   gap: var(--gap);
   height: var(--sheet-h);
   margin-bottom: 20px;
   padding: var(--pad);
   pointer-events: none;
 }
+/* The names go first, and only then does anything move. */
+.links-jump[data-docked] {
+  --gather: 300ms var(--ease-spring) 50ms;
+}
+/* The sheet's surface, in halves. A half moves across and its panel moves up,
+   under the nav, so the corners from nav-dock.css can stay at the nav's edge. */
 .links-jump-half {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 50%;
-  border: 1px solid var(--border);
-  background: var(--background-subtle);
-  pointer-events: auto;
-  transition:
-    transform var(--gather),
-    border-radius var(--transition-fast);
+  transition: transform var(--gather);
 }
 .links-jump-half.is-left {
   left: 0;
-  border-right: 0;
-  border-radius: 12px 0 0 12px;
 }
 .links-jump-half.is-right {
   right: 0;
+}
+.links-jump-half.is-left::after,
+.links-jump-half.is-right::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  background: var(--background-subtle);
+  pointer-events: auto;
+  transition: transform var(--gather);
+}
+.links-jump-half.is-left::after {
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+}
+.links-jump-half.is-right::before {
   border-left: 0;
   border-radius: 0 12px 12px 0;
-}
-.links-jump[data-joined] .links-jump-half.is-left {
-  border-top-left-radius: 0;
-}
-.links-jump[data-joined] .links-jump-half.is-right {
-  border-top-right-radius: 0;
-}
-/* The corners stay at the nav's edge while the sheet slides up past it. */
-.links-jump .links-jump-half::before,
-.links-jump .links-jump-half::after {
-  position: sticky;
-  display: block;
-  inset: var(--nav-h) auto auto;
-}
-.links-jump-half.is-left::before {
-  margin-left: calc(-1px - var(--dock-r));
-}
-.links-jump-half.is-right::after {
-  margin-left: 100%;
 }
 /* Each half comes in until the two are as wide as the strip. They never pass
    each other's rounded corner, however few entries there are. */
@@ -276,6 +274,10 @@
 }
 .links-jump[data-docked] .links-jump-half.is-right {
   transform: translateX(calc(-1 * var(--in)));
+}
+.links-jump[data-docked] .links-jump-half.is-left::after,
+.links-jump[data-docked] .links-jump-half.is-right::before {
+  transform: translateY(calc(var(--strip-h) - var(--sheet-h)));
 }
 .links-jump-item {
   position: relative;
@@ -325,8 +327,8 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  /* back only when its entry is nearly home again */
-  transition: opacity 180ms var(--ease-default) 120ms;
+  /* back once its entry is home again */
+  transition: opacity 160ms var(--ease-default) 180ms;
 }
 .links-jump-label {
   font-size: 13.5px;
@@ -370,8 +372,8 @@
 }
 
 /* Docked, an entry travels from its cell to its slot in the strip: across from
-   its column to the middle of the bar and out to its place, and down from its
-   row to the foot of the sheet. A percentage is of the entry's own width, one
+   its column to the middle of the bar and out to its place, and up from its row
+   to the strip's. A percentage is of the entry's own width, one
    column. What is left of it to press is the slot around the logo. */
 .links-jump[data-docked] .links-jump-item {
   background: none;
@@ -379,12 +381,11 @@
   pointer-events: none;
   transform: translate(
     calc(
-      2.5 * 100% + 2 * var(--gap) - var(--col) * (100% + var(--gap)) - var(--logo-x) +
+      ((var(--cols) - 1) / 2 - var(--col)) * (100% + var(--gap)) + 50% - var(--logo-x) +
         (var(--i) - (var(--count) - 1) / 2) * var(--slot)
     ),
     calc(
-      var(--sheet-h) - var(--strip-h) / 2 - var(--pad) - var(--row) * (var(--item-h) + var(--gap)) -
-        var(--logo-y)
+      var(--strip-h) / 2 - var(--pad) - var(--row) * (var(--item-h) + var(--gap)) - var(--logo-y)
     )
   );
 }
@@ -404,10 +405,9 @@
 .links-jump[data-docked] .links-jump-item:focus-visible .links-jump-logo::after {
   box-shadow: inset 0 0 0 1.5px var(--primary);
 }
-/* Gone before the entries close up, so no two labels are read over each other. */
 .links-jump[data-docked] .links-jump-copy {
   opacity: 0;
-  transition: opacity 70ms linear;
+  transition: opacity 50ms linear;
 }
 .links-jump[data-docked] .links-jump-logo > :is(.links-note-dot, .links-note-bars) {
   opacity: 1;
@@ -416,7 +416,7 @@
    once the strip is in place. */
 .links-jump-pill {
   position: absolute;
-  bottom: calc(var(--strip-h) / 2 - 16px);
+  top: calc(var(--strip-h) / 2 - 16px);
   left: calc(50% - var(--slot) / 2 + 0.5px);
   width: calc(var(--slot) - 1px);
   height: 32px;
