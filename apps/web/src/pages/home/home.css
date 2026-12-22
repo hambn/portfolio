@@ -1,4 +1,4 @@
-/* home.css — the landing page: intro, git-log timeline, stack chips.
+/* home.css — the landing page: intro, git-log timeline, projects, posts, tools.
  * Loaded with the home route chunk (and inlined into the prerendered home
  * page), so the other routes never download or match these rules. */
 
@@ -84,57 +84,85 @@
 .section-head .link-quiet {
   font-size: var(--text-sm);
 }
-/* Newest posts: one line each, date then title, like a directory listing. */
-.recent-posts {
+/* Projects and posts: one line each, like a directory listing. The first
+   column is as wide as the log's date and graph (three lanes) together, so
+   every section's text starts on the same edge. */
+.home-list {
   list-style: none;
-  margin: 0;
+  margin: 0 -12px;
   padding: 0;
 }
-.recent-posts a {
-  display: flex;
+.home-list a {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 18px;
-  margin: 0 -10px;
-  padding: 7px 10px;
+  column-gap: 18px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  color: var(--foreground);
-  transition:
-    background-color var(--transition-base),
-    color var(--transition-base);
+  color: var(--foreground-muted);
+  transition: background-color var(--transition-fast);
 }
-.recent-posts a:focus-visible {
+.home-list a:focus-visible {
   background: var(--glass-hover);
 }
 @media (hover: hover) {
-  .recent-posts a:hover {
+  .home-list a:hover {
     background: var(--glass-hover);
   }
-  .recent-posts a:hover .recent-title {
-    color: var(--primary-text);
-  }
 }
-.recent-posts time {
-  flex-shrink: 0;
+.home-list time {
+  color: var(--foreground-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.home-list-title {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.home-list-end {
   font-size: var(--text-xs);
   color: var(--foreground-subtle);
   font-variant-numeric: tabular-nums;
 }
-.recent-title {
-  min-width: 0;
-  transition: color var(--transition-base);
+.home-list-end.icon {
+  align-self: start;
+  margin-top: 4px;
+  font-size: var(--text-sm);
 }
-.recent-minutes {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-size: var(--text-xs);
-  color: var(--foreground-subtle);
-  font-variant-numeric: tabular-nums;
+
+/* The tools, one row per area, on the same two columns. */
+.stack {
+  display: grid;
+  gap: 8px;
+  font-size: var(--text-sm);
 }
-.stack-list {
+.stack-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 18px;
+  color: var(--foreground-muted);
+}
+.stack dt {
+  width: 142px;
+  color: var(--foreground-subtle);
+}
+.stack dd {
+  margin: 0;
+}
+.stack a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 4px;
+  transition:
+    color var(--transition-fast),
+    text-decoration-color var(--transition-fast);
+}
+@media (hover: hover) {
+  .stack a:hover {
+    color: var(--primary-text);
+    text-decoration-color: currentColor;
+  }
 }
 
 /* ── Button ── (intro route links) */
@@ -508,34 +536,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Tooling chips under the intro. */
-.stack-chip {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--background-subtle) 65%, transparent);
-  font-size: var(--text-xs);
-  color: var(--foreground-muted);
-  transition:
-    border-color var(--transition-base),
-    background-color var(--transition-base),
-    color var(--transition-base),
-    transform var(--transition-fast);
-}
-.stack-chip.is-linked {
-  color: var(--foreground);
-  border-color: var(--border-strong);
-}
-.stack-chip.is-linked:active {
-  transform: scale(0.96);
-}
-@media (hover: hover) {
-  .stack-chip.is-linked:hover {
-    border-color: var(--primary-ring);
-    background: var(--primary-subtle);
-    color: var(--primary-text);
-  }
-}
 @media (max-width: 639px) {
   .home-page {
     padding: 80px 16px 72px;
@@ -594,5 +594,28 @@
   }
   .git-subject {
     margin-bottom: 0;
+  }
+  /* title over its description or date, the end mark beside both */
+  .home-list a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .home-list-end {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .home-list time,
+  .home-list-about {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+  .stack dt {
+    width: 100%;
+    font-size: var(--text-xs);
+  }
+  .stack {
+    gap: 14px;
   }
 }

@@ -38,7 +38,7 @@ export default function Blog({ route }) {
     const post = posts[at];
     if (post)
       return <BlogPost key={post.slug} post={post} older={posts[at + 1]} newer={posts[at - 1]} />;
-    return <NotFound route={route} />;
+    return <NotFound route={route} names={posts.map((p) => p.slug)} />;
   }
 
   return <BlogList posts={posts} />;

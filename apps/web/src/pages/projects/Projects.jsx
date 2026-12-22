@@ -102,8 +102,9 @@ function merge(data, last) {
 
 const hostLabel = (host) => GIT_HOSTS[host]?.label.toLowerCase() || host;
 const langColor = (name) => ({ background: LANG_COLORS[name] || '#888' });
-const websiteOf = (project) =>
-  project.homepage && project.homepage !== project.repo ? project.homepage : null;
+/** The project's own site; a homepage on the git host itself says nothing new. */
+const websiteOf = ({ homepage, repo }) =>
+  homepage && hostname(homepage) !== hostname(repo) ? homepage : null;
 
 /** The description, unless it only says the repository's name again. */
 const descriptionOf = ({ name, description }) => {
@@ -150,13 +151,6 @@ function FeaturedCard({ project }) {
         )}
       </h3>
       {description && <p className="project-desc">{description}</p>}
-      {project.topics.length > 0 && (
-        <ul className="project-topics" aria-label="topics">
-          {project.topics.slice(0, 4).map((topic) => (
-            <li key={topic}>{topic}</li>
-          ))}
-        </ul>
-      )}
       <div className="project-foot">
         <Facts project={project} />
       </div>
@@ -203,21 +197,6 @@ function RepoRow({ repo }) {
         <Facts project={repo} />
       </div>
     </li>
-  );
-}
-
-/** How much of the list each language makes up, in the chips' colours. */
-function LanguageBar({ languages, selected }) {
-  return (
-    <div className="lang-bar" data-filtered={selected ? '' : undefined} aria-hidden="true">
-      {languages.map(([name, count]) => (
-        <span
-          key={name}
-          className={name === selected ? 'is-on' : undefined}
-          style={{ ...langColor(name), flexGrow: count }}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -404,7 +383,6 @@ export default function Projects() {
             </div>
           </div>
 
-          {languages.length > 1 && <LanguageBar languages={languages} selected={language} />}
           {languages.length > 1 && (
             <div className="projects-langs" role="group" aria-label="filter by language">
               {languages.map(([name, count]) => {

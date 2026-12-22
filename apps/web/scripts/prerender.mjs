@@ -93,7 +93,7 @@ function page({
       .map(({ slug, title, date, minutes }) => ({ slug, title, date, minutes }));
     data.blogTags = blogTags;
   }
-  if (path === 'projects') data.projects = projects;
+  if (home || path === 'projects') data.projects = projects;
   if (path === 'blog' || path?.startsWith('blog/')) data.blogIndex = postIndex;
   if (path?.startsWith('blog/')) {
     const post = posts.find((p) => `blog/${p.slug}` === path);

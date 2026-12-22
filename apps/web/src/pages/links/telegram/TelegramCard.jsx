@@ -1,16 +1,17 @@
 import { apiUrl } from '../../../lib/api.js';
 import '../link-fonts.css';
 import './TelegramCard.css';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
 import { usePolledJSON } from '../../../hooks/usePolledJSON.js';
 import { useCardFeed } from '../LinksFeed.jsx';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { telegramUsername } from '@portfolio/shared/telegram';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
+import { useCopy } from '../../../hooks/useCopy.js';
 
 const TG_ICON = BRAND_ICON.tg;
 
@@ -30,12 +31,61 @@ export const TelegramCard = React.memo(function TelegramCard({
   );
 });
 
+// The message bar under a chat. What is written goes along to Telegram, which
+// opens the chat with it already typed; nothing is sent from here.
+function Composer({ href, name }) {
+  const [text, setText] = useState('');
+  const field = useRef(null);
+  const message = text.trim();
+  const submit = (event) => {
+    event.preventDefault();
+    if (!message) {
+      field.current?.focus();
+      return;
+    }
+    window.open(`${href}?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+  };
+  return (
+    <form className="tg-composer" onSubmit={submit}>
+      <input
+        ref={field}
+        type="text"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        placeholder="Message"
+        aria-label={`Message to ${name} on Telegram`}
+        maxLength={1000}
+        autoComplete="off"
+        enterKeyHint="send"
+      />
+      <button
+        type="submit"
+        className={message ? 'is-ready' : undefined}
+        title="Write it in Telegram"
+        aria-label="Write it in Telegram"
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+          <path d="m3 20.5 18.5-8.5L3 3.5v6.6L15 12 3 13.9z" />
+        </svg>
+      </button>
+    </form>
+  );
+}
+
+function Username({ username }) {
+  const [copied, copy] = useCopy(`@${username}`);
+  return (
+    <button type="button" className="tg-username" onClick={copy} title="Copy username">
+      <span aria-live="polite">{copied ? 'Username copied' : `@${username}`}</span>
+    </button>
+  );
+}
+
 function TelegramProfile({ username, apiEndpoint }) {
   const [profile, setProfile] = useState(null);
   const [failedPhoto, setFailedPhoto] = useState(null);
-  const [collapsed, toggleCollapse] = useCollapsed('tg_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('tg'));
   const href = username ? `https://t.me/${username}` : 'https://telegram.org';
-  const [copied, copyLink] = useCopy(href);
   const endpoint = new URL(
     apiEndpoint || apiUrl('/telegram'),
     globalThis.location?.origin || 'https://hgh.dev',
@@ -54,32 +104,8 @@ function TelegramProfile({ username, apiEndpoint }) {
 
   return (
     <section className="tg-card link-card" aria-label="Telegram profile">
-      <div className="tg-header link-card-header">
-        <a className="link-card-brand" href={href} {...EXTERNAL}>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={TG_ICON} />
-          </svg>
-          <span className="link-card-title">Telegram</span>
-        </a>
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--tg-accent)"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy Telegram profile link"
-            href={href}
-            openTitle="Open in Telegram"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
-      <div
-        data-card="tg"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardHeader id="tg" label="Telegram" href={href} />
+      <CardBody id="tg" collapsed={collapsed}>
         <div className="tg-wallpaper">
           <div className="tg-profile" aria-busy={loading && !profile}>
             {photo && photo !== failedPhoto ? (
@@ -87,13 +113,13 @@ function TelegramProfile({ username, apiEndpoint }) {
                 className="tg-avatar"
                 src={photo}
                 alt=""
-                width="108"
-                height="108"
+                width="92"
+                height="92"
                 onError={() => setFailedPhoto(photo)}
               />
             ) : (
               <div className="tg-avatar tg-avatar-fallback" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor">
+                <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor">
                   <path d={TG_ICON} />
                 </svg>
               </div>
@@ -101,20 +127,15 @@ function TelegramProfile({ username, apiEndpoint }) {
             <h2 className="tg-name" dir="auto">
               {name}
             </h2>
-            {username && <div className="tg-username">@{username}</div>}
+            {username && <Username username={username} />}
             {profile?.description && (
               <p className="tg-description" dir="auto">
                 {profile.description}
               </p>
             )}
             <a className="tg-message" href={href} {...EXTERNAL}>
-              Send Message
+              Send message
             </a>
-            <p className="tg-contact">
-              If you have <strong>Telegram</strong>, you can contact
-              <br />
-              <strong>{name.split(' ')[0]}</strong> right away.
-            </p>
             {!profile && (loading || error) && (
               <p className="tg-status" role="status">
                 {loading ? 'Loading profile…' : 'Profile unavailable. You can still open Telegram.'}
@@ -122,7 +143,8 @@ function TelegramProfile({ username, apiEndpoint }) {
             )}
           </div>
         </div>
-      </div>
+        {username && <Composer href={href} name={name} />}
+      </CardBody>
     </section>
   );
 }

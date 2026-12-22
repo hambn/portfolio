@@ -1,13 +1,15 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 // DM Sans, declared latin-only — the same file DiscordCard pulls in.
 import '../link-fonts.css';
 import './SpotifyCard.css';
 import { pickImage } from '../../../lib/api.js';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
+import { useOnScreenClock } from '../../../hooks/useOnScreenClock.js';
+import { useArtTint } from '../../../hooks/useArtTint.js';
 import { useSpotifyPlayback } from './useSpotifyPlayback.js';
 import { useCardFeed } from '../LinksFeed.jsx';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
@@ -84,8 +86,8 @@ function Artwork({ images, className = '', name = '', size = 44 }) {
     </span>
   );
 }
-// Memoized against the 250ms playback clock: Artists and Collection only change
-// with the data. TrackList is left alone so its "3m ago" labels keep up.
+// Memoized: Artists and Collection only change with the data. TrackList is left
+// alone so its "3m ago" labels keep up with each poll.
 const Artists = React.memo(function Artists({ artists }) {
   return (
     <span className="sp-artists">
@@ -108,19 +110,33 @@ function Equalizer() {
     </span>
   );
 }
-function TrackList({ items, recent = false }) {
+const PlayIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M7.05 3.6a.7.7 0 0 1 1.05-.6l14.24 8.39a.7.7 0 0 1 0 1.21L8.1 21a.7.7 0 0 1-1.05-.6z" />
+  </svg>
+);
+const albumUrl = (album) =>
+  album?.external_urls?.spotify ||
+  (album?.id ? `https://open.spotify.com/album/${album.id}` : undefined);
+
+// `playingId` is the track on now: its row turns green, as in Spotify.
+function TrackList({ items, playingId, recent = false }) {
   if (!items?.length)
     return (
       <p className="sp-empty">No {recent ? 'recent listening activity' : 'top tracks'} yet.</p>
     );
   return (
     <div className="sp-track-list">
-      {items.slice(0, 6).map((entry, i) => {
+      {items.slice(0, 5).map((entry, i) => {
         const track = recent ? entry.track : entry;
         if (!track) return null;
+        const playing = Boolean(playingId) && track.id === playingId;
         return (
-          <div className="sp-track-row" key={`${track.id}-${i}`}>
-            <span className="sp-track-rank">{i + 1}</span>
+          <div className={`sp-track-row${playing ? ' is-playing' : ''}`} key={`${track.id}-${i}`}>
+            <span className="sp-track-rank">
+              {playing ? <Equalizer /> : <span className="sp-track-number">{i + 1}</span>}
+              {!playing && <PlayIcon size={14} />}
+            </span>
             <ExternalLink
               href={track.external_urls?.spotify}
               aria-label={`Open ${track.name} on Spotify`}
@@ -133,6 +149,11 @@ function TrackList({ items, recent = false }) {
               </ExternalLink>
               <Artists artists={track.artists} />
             </div>
+            {track.album?.name && (
+              <ExternalLink className="sp-track-album" href={albumUrl(track.album)}>
+                {track.album.name}
+              </ExternalLink>
+            )}
             {recent && <span className="sp-track-ago">{timeAgo(entry.played_at)}</span>}
             <span className="sp-track-duration">{formatTime(track.duration_ms)}</span>
           </div>
@@ -168,24 +189,49 @@ const Collection = React.memo(function Collection({ items, artists = false }) {
     </div>
   );
 });
-function NowPlaying({ item, progress, playing, context, playlist }) {
+// Ticks on its own, so the track's running time never renders the card around it.
+function Timeline({ readProgress, duration }) {
+  const ref = useRef(null);
+  const elapsed = Math.min(useOnScreenClock(ref, readProgress), duration);
+  return (
+    <div className="sp-timeline" ref={ref}>
+      <span>{formatTime(elapsed)}</span>
+      <div
+        className="sp-progress"
+        role="progressbar"
+        aria-label="Track progress"
+        aria-valuemin={0}
+        aria-valuemax={duration}
+        aria-valuenow={Math.round(elapsed)}
+        aria-valuetext={`${formatTime(elapsed)} of ${formatTime(duration)}`}
+      >
+        <span style={{ transform: `scaleX(${elapsed / duration})` }} />
+      </div>
+      <span>{formatTime(duration)}</span>
+    </div>
+  );
+}
+function NowPlaying({ item, readProgress, playing, context, playlist }) {
   const duration = item.duration_ms || 0;
-  const elapsed = Math.min(progress, duration);
+  const tint = useArtTint(pickImage(item.album?.images, 32));
   const playlistUrl =
     playlist?.url || (context?.type === 'playlist' && context.external_urls?.spotify);
   return (
-    <section className="sp-player" aria-label={playing ? 'Now playing' : 'Last played'}>
+    <section
+      className="sp-player"
+      style={tint ? { '--sp-tint': tint } : undefined}
+      aria-label={playing ? 'Now playing' : 'Last played'}
+    >
       <div className="sp-player-heading">
         {playing ? <Equalizer /> : <SpIcon size={16} />}
         <span>{playing ? 'Now playing' : 'Last played'}</span>
-        <span className="sp-player-status">{playing ? 'Listening on Spotify' : 'Not playing'}</span>
       </div>
       <div className="sp-player-track">
         <ExternalLink
           href={item.album?.external_urls?.spotify}
           aria-label={`Open ${item.album?.name || item.name} on Spotify`}
         >
-          <Artwork images={item.album?.images} className="sp-player-art" size={136} />
+          <Artwork images={item.album?.images} className="sp-player-art" size={144} />
         </ExternalLink>
         <div className="sp-player-copy">
           <ExternalLink className="sp-player-title" href={item.external_urls?.spotify}>
@@ -193,40 +239,21 @@ function NowPlaying({ item, progress, playing, context, playlist }) {
           </ExternalLink>
           <Artists artists={item.artists} />
           {item.album?.name && (
-            <ExternalLink
-              className="sp-player-album"
-              href={
-                item.album.external_urls?.spotify ||
-                (item.album.id ? `https://open.spotify.com/album/${item.album.id}` : undefined)
-              }
-            >
-              <span className="sp-album-label">Album · </span>
+            <ExternalLink className="sp-player-album" href={albumUrl(item.album)}>
               {item.album.name}
             </ExternalLink>
           )}
-          <ExternalLink className="sp-listen" href={item.external_urls?.spotify}>
-            <SpIcon size={16} />
-            Listen on Spotify<span aria-hidden="true">↗</span>
-          </ExternalLink>
         </div>
+        <ExternalLink
+          className="sp-listen"
+          href={item.external_urls?.spotify}
+          title="Listen on Spotify"
+          aria-label={`Listen to ${item.name} on Spotify`}
+        >
+          <PlayIcon size={22} />
+        </ExternalLink>
       </div>
-      {playing && duration > 0 && (
-        <div className="sp-timeline">
-          <span>{formatTime(elapsed)}</span>
-          <div
-            className="sp-progress"
-            role="progressbar"
-            aria-label="Track progress"
-            aria-valuemin={0}
-            aria-valuemax={duration}
-            aria-valuenow={elapsed}
-            aria-valuetext={`${formatTime(elapsed)} of ${formatTime(duration)}`}
-          >
-            <span style={{ width: `${Math.min(100, (elapsed / duration) * 100)}%` }} />
-          </div>
-          <span>{formatTime(duration)}</span>
-        </div>
-      )}
+      {playing && duration > 0 && <Timeline readProgress={readProgress} duration={duration} />}
       {playlistUrl && (
         <ExternalLink className="sp-context" href={playlistUrl}>
           <Artwork images={playlist?.images} size={64} />
@@ -263,22 +290,23 @@ export function SpotifySimpleCard({ userId }) {
   );
 }
 export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint }) {
-  const [collapsed, toggleCollapse] = useCollapsed('sp_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('sp'));
   // A collapsed card polls nothing; the last response stays put for re-expand.
-  const { data, progress, loading, error } = useSpotifyPlayback(
+  const { data, readProgress, loading, error } = useSpotifyPlayback(
     collapsed ? null : apiEndpoint,
     useCardFeed('spotify'),
   );
   const [tab, setTab] = useState('recent');
   const id = useId();
   const profile = data?.profile;
+  const profileTint = useArtTint(pickImage(profile?.images, 32));
   const status = data?.status;
   const playing = Boolean(status?.is_playing && status?.item);
+  const playingId = playing ? status.item.id : null;
   const item = status?.item || data?.recent?.items?.[0]?.track;
   const href =
     profile?.external_urls?.spotify ||
     (userId ? `https://open.spotify.com/user/${userId}` : 'https://open.spotify.com');
-  const [copied, copy] = useCopy(href);
   function onTabKey(event, index) {
     let next;
     if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
@@ -292,36 +320,18 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
   }
   return (
     <article className="sp-card link-card" aria-label="Spotify listening activity">
-      <header className="sp-card-header link-card-header">
-        <ExternalLink className="sp-brand" href={href}>
-          <SpIcon size={25} />
-          <span>Spotify</span>
-        </ExternalLink>
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="#1ed760"
-            copied={copied}
-            onCopy={copy}
-            copyTitle="Copy Spotify profile link"
-            href={href}
-            openTitle="Open in Spotify"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </header>
-      <div
-        data-card="sp"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardHeader id="sp" label="Spotify" href={href} />
+      <CardBody id="sp" collapsed={collapsed}>
         {profile && (
-          <section className="sp-profile">
+          <section
+            className="sp-profile"
+            style={profileTint ? { '--sp-tint': profileTint } : undefined}
+          >
             <ExternalLink href={href} aria-label="Open Spotify profile">
-              <Artwork className="sp-avatar" images={profile.images} size={108} />
+              <Artwork className="sp-avatar" images={profile.images} size={128} />
             </ExternalLink>
             <div className="sp-profile-copy">
-              <span className="sp-eyebrow">Public profile</span>
+              <span className="sp-eyebrow">Profile</span>
               <ExternalLink
                 className="sp-profile-name"
                 href={href}
@@ -330,15 +340,11 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
                 {profile.display_name || userId}
               </ExternalLink>
               <div className="sp-profile-meta">
-                {profile.followers?.total != null && (
-                  <span>
-                    <strong>{profile.followers.total.toLocaleString()}</strong> followers
-                  </span>
-                )}
                 {data?.playlists?.length > 0 && (
-                  <span>
-                    <strong>{data.playlists.length}</strong> public playlists
-                  </span>
+                  <span>{data.playlists.length} public playlists</span>
+                )}
+                {profile.followers?.total != null && (
+                  <span>{profile.followers.total.toLocaleString('en-US')} followers</span>
                 )}
               </div>
             </div>
@@ -366,7 +372,7 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
               <NowPlaying
                 key={item.id || item.uri}
                 item={item}
-                progress={progress}
+                readProgress={readProgress}
                 playing={playing}
                 context={playing ? status?.context : null}
                 playlist={playing ? status?.contextPlaylist : null}
@@ -398,25 +404,19 @@ export const SpotifyCard = React.memo(function SpotifyCard({ userId, apiEndpoint
                 aria-labelledby={`${id}-${tab}`}
                 tabIndex={0}
               >
-                <div className="sp-section-heading">
-                  <h3>{TABS.find((entry) => entry.id === tab).label}</h3>
-                  <span>
-                    {tab === 'recent'
-                      ? 'On repeat & rediscovered'
-                      : tab === 'playlists'
-                        ? 'Made for listening'
-                        : 'In heavy rotation'}
-                  </span>
-                </div>
-                {tab === 'recent' && <TrackList items={data.recent?.items} recent />}
-                {tab === 'tracks' && <TrackList items={data.topTracks?.items} />}
+                {tab === 'recent' && (
+                  <TrackList items={data.recent?.items} playingId={playingId} recent />
+                )}
+                {tab === 'tracks' && (
+                  <TrackList items={data.topTracks?.items} playingId={playingId} />
+                )}
                 {tab === 'artists' && <Collection items={data.topArtists?.items} artists />}
                 {tab === 'playlists' && <Collection items={data.playlists} />}
               </section>
             </div>
           </>
         )}
-      </div>
+      </CardBody>
     </article>
   );
 });

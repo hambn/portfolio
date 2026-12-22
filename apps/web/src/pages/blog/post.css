@@ -66,12 +66,21 @@
   font-weight: 700;
   line-height: 1.2;
 }
+.post-lede {
+  max-width: 68ch;
+  margin-top: 10px;
+  color: var(--foreground-muted);
+  font-size: var(--text-base);
+  line-height: 1.6;
+  word-spacing: var(--word-prose);
+  text-wrap: pretty;
+}
 .post-facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-top: 12px;
+  margin-top: 16px;
   color: var(--foreground-subtle);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
@@ -194,12 +203,12 @@
 .post-meta-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px 18px;
+  gap: 12px 20px;
   margin-top: 48px;
 }
 .post-source {
+  margin-right: auto;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -212,25 +221,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  padding: 0;
+  border: 0;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--foreground-subtle);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   cursor: pointer;
-  transition:
-    color var(--transition-base),
-    border-color var(--transition-base);
+  transition: color var(--transition-base);
 }
 @media (hover: hover) {
-  .post-source:hover {
-    color: var(--foreground);
-  }
+  .post-source:hover,
   .post-share:hover {
     color: var(--foreground);
-    border-color: var(--hairline-strong);
   }
 }
 .post-source > .icon-nudge {

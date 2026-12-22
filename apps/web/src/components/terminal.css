@@ -304,6 +304,20 @@
   color: var(--foreground-faint);
 }
 
+/* `grep` output: each file, then its lines with the found text marked */
+.term-grep-line {
+  display: grid;
+  grid-template-columns: 3ch 1fr;
+  gap: 12px;
+  color: var(--foreground-muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.term-grep-no {
+  color: var(--foreground-faint);
+  text-align: right;
+}
+
 /* Structured `help` output */
 .term-help {
   display: flex;
@@ -317,8 +331,6 @@
 }
 .term-help-heading {
   font-size: 11.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--foreground-subtle);
   margin-bottom: 2px;
 }
@@ -446,15 +458,11 @@
   height: 24px;
   padding: 0 10px;
   border-top: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
   font-size: 11.5px;
   color: var(--foreground-subtle);
   user-select: none;
   flex-shrink: 0;
-}
-[data-theme='light'] .tmux-bar {
-  border-top-color: var(--hairline);
-  background: rgba(9, 9, 11, 0.03);
 }
 .tmux-session {
   color: var(--foreground-muted);
@@ -550,10 +558,7 @@
   background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .vim-style-vim .vim-line.is-current {
-  background: rgba(255, 255, 255, 0.06);
-}
-[data-theme='light'] .vim-style-vim .vim-line.is-current {
-  background: rgba(0, 0, 0, 0.05);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 .vim-style-vi .vim-line.is-current {
   text-decoration: underline;
@@ -618,11 +623,8 @@
 }
 .vim-status.is-nvim {
   border-top: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.025);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
   color: var(--foreground-muted);
-}
-[data-theme='light'] .vim-status.is-nvim {
-  background: rgba(9, 9, 11, 0.035);
 }
 .vim-status.is-vim {
   background: var(--foreground);
@@ -640,8 +642,8 @@
 .vim-mode {
   padding: 1px 7px;
   border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: #fff;
+  background: var(--primary-solid);
+  color: var(--primary-foreground);
   font-weight: 700;
   font-size: 11.5px;
   letter-spacing: 0.04em;

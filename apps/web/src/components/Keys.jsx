@@ -13,20 +13,36 @@ const Terminal = lazy(() => import('./Terminal.jsx'));
 const GO = { h: 'home', p: 'projects', b: 'blog', l: 'links', r: 'resume' };
 const GO_WINDOW = 1200; // ms the `g` prefix stays armed
 
-const ROWS = [
-  ...Object.entries(GO).map(([key, page]) => ({ keys: ['g', key], label: page })),
-  { keys: ['ctrl', 'k'], label: 'command palette' },
-  { keys: ['`'], label: 'interactive shell' },
-  { keys: ['j', 'k'], label: 'next / previous row' },
-  { keys: ['/'], label: 'search posts / repos' },
-  { keys: ['[', ']'], label: 'older / newer post' },
-  { keys: ['t'], label: 'light / dark' },
-  { keys: ['c'], label: 'next color scheme' },
-  { keys: ['?'], label: 'this list' },
+const GROUPS = [
+  ['go to', Object.entries(GO).map(([key, page]) => ({ keys: ['g', key], label: page }))],
+  [
+    'open',
+    [
+      { keys: ['ctrl', 'k'], label: 'command palette' },
+      { keys: ['`'], label: 'shell' },
+      { keys: ['/'], label: 'search' },
+      { keys: ['?'], label: 'this list' },
+    ],
+  ],
+  [
+    'on a page',
+    [
+      { keys: ['j', 'k'], label: 'next, previous row' },
+      { keys: ['1', '9'], label: 'links card by number', range: true },
+      { keys: ['[', ']'], label: 'older, newer post' },
+    ],
+  ],
+  [
+    'look',
+    [
+      { keys: ['t'], label: 'light or dark' },
+      { keys: ['c'], label: 'next color scheme' },
+    ],
+  ],
 ];
 
 // What `j` and `k` step through: the rows of a list, on whichever page has one.
-const ROWS_OF_A_PAGE = '.post-row-link, .project-name a, .recent-posts a';
+const ROWS_OF_A_PAGE = '.post-row-link, .project-name a, .home-list a';
 
 /** Move focus `by` rows down the page's list; Enter then opens the row. */
 function stepRow(by) {
@@ -122,6 +138,9 @@ export default function Keys() {
         setOpen(false);
         focusSearch();
       }
+      // a links card, by its place in the page's jump bar
+      else if (key >= '1' && key <= '9')
+        document.querySelectorAll('.links-jump-item[data-svc]')[key - 1]?.click();
       return undefined;
     };
     const onPalette = () => {
@@ -168,18 +187,26 @@ export default function Keys() {
             role="group"
             aria-label="keyboard shortcuts"
           >
-            <dl>
-              {ROWS.map(({ keys, label }) => (
-                <div key={label}>
-                  <dt>
-                    {keys.map((k) => (
-                      <kbd key={k}>{k}</kbd>
-                    ))}
-                  </dt>
-                  <dd>{label}</dd>
-                </div>
-              ))}
-            </dl>
+            {GROUPS.map(([title, rows]) => (
+              <section key={title}>
+                <h2>{title}</h2>
+                <dl>
+                  {rows.map(({ keys, label, range }) => (
+                    <div key={label}>
+                      <dt>
+                        {keys.map((k, i) => (
+                          <React.Fragment key={k}>
+                            {range && i > 0 && '–'}
+                            <kbd>{k}</kbd>
+                          </React.Fragment>
+                        ))}
+                      </dt>
+                      <dd>{label}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
           </div>
         )}
       </div>

@@ -5,21 +5,34 @@ import './palette.css';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useContent } from '../hooks/useContent.js';
 import { PortfolioData } from '../lib/data.js';
-import { feedHref, navigate } from '../lib/router.js';
+import { buildLinkServices } from '../lib/linksDirectory.js';
+import { currentRoute, feedHref, navigate } from '../lib/router.js';
 import { REPO } from './Footer.jsx';
 import { PALETTES, currentPalette, setPalette, toggleTheme, tryPalette } from '../lib/theme.js';
 import Icon from './Icon.jsx';
 import { warmLightPages } from '../pages/index.js';
+import { jumpToCard } from '../pages/links/cardJump.js';
 
-// kind -> the heading its rows sit under, and their icon.
+// kind -> the heading its rows sit under, their icon, and what Enter does.
 const KINDS = {
-  page: ['pages', 'arrow-right'],
-  post: ['posts', 'file'],
-  repo: ['repositories', 'git-commit'],
-  action: ['actions', 'terminal'],
-  color: ['colors', 'moon'],
-  link: ['links', 'arrow-up-right'],
+  page: ['pages', 'arrow-right', 'open'],
+  post: ['posts', 'file', 'read'],
+  card: ['links', 'link', 'show card'],
+  repo: ['repositories', 'git-commit', 'open repo'],
+  action: ['actions', 'terminal', 'run'],
+  color: ['colors', 'moon', 'keep'],
+  link: ['elsewhere', 'arrow-up-right', 'open'],
 };
+// The links cards with an icon of their own.
+const CARD_ICONS = {
+  email: 'mail',
+  telegram: 'telegram',
+  x: 'x-brand',
+  github: 'github',
+  gitlab: 'gitlab',
+  linkedin: 'linkedin',
+};
+const COPIED_MS = 700; // how long a copied row says so before the palette closes
 
 /** The label with the first run of each typed word marked. */
 function marked(label, words) {
@@ -43,6 +56,9 @@ export default function Palette({ go, state, onClose }) {
   const { data: posts } = useContent('blogIndex');
   const { data: linksData } = useContent('links');
   const { data: projectsData } = useContent('projects');
+  // The posts' text, asked for once something is typed.
+  const [bodies, setBodies] = useState(() => PortfolioData.peek('blogSearch'));
+  const [copied, setCopied] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const pointer = useRef({ x: -1, y: -1 });
@@ -70,6 +86,27 @@ export default function Palette({ go, state, onClose }) {
     if (state === 'open') inputRef.current?.focus();
   }, [state]);
 
+  const searching = query.trim() !== '';
+  useEffect(() => {
+    if (!searching || bodies) return undefined;
+    let alive = true;
+    PortfolioData.getBlogSearch()
+      .then((loaded) => alive && setBodies(loaded))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [searching, bodies]);
+
+  // A copied row stays long enough to say it worked.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => closeRef.current(), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const items = useMemo(() => {
     const links = linksData || PortfolioData.peek('links');
     const projects = projectsData || PortfolioData.peek('projects');
@@ -86,8 +123,21 @@ export default function Palette({ go, state, onClose }) {
         id: `post-${post.slug}`,
         kind: 'post',
         label: post.title,
-        more: post.tags.join(' '),
+        more: `${post.tags.join(' ')} ${post.description}`,
+        body: bodies?.[post.slug],
         run: () => navigate(`blog/${post.slug}`),
+      })),
+      ...(links ? buildLinkServices(links) : []).map(({ slug, cardId, label, handle }) => ({
+        id: `card-${slug}`,
+        kind: 'card',
+        // a long list of its own, so it waits for a search
+        searchOnly: true,
+        label: label.toLowerCase(),
+        note: handle,
+        icon: CARD_ICONS[slug],
+        more: 'contact card',
+        run: () =>
+          currentRoute() === 'links' ? jumpToCard(cardId) : navigate(`links?card=${slug}`),
       })),
       ...(projects?.featured || [])
         .filter((entry) => entry?.repo || entry?.url)
@@ -134,7 +184,7 @@ export default function Palette({ go, state, onClose }) {
               kind: 'action',
               label: `copy ${email}`,
               more: 'email contact address',
-              run: () => navigator.clipboard?.writeText(email).catch(() => {}),
+              copy: email,
             },
           ]
         : []),
@@ -164,15 +214,22 @@ export default function Palette({ go, state, onClose }) {
     ];
     return raw.map((item) => ({
       ...item,
-      text: `${item.kind} ${item.label} ${item.more || ''}`.toLowerCase(),
+      text: `${item.kind} ${item.label} ${item.note || ''} ${item.more || ''}`.toLowerCase(),
     }));
-  }, [go, posts, linksData, projectsData]);
+  }, [go, posts, linksData, projectsData, bodies]);
 
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
-  const shown = useMemo(
-    () => items.filter((item) => words.every((word) => item.text.includes(word))),
-    [items, words],
-  );
+  const shown = useMemo(() => {
+    const has = (text) => words.every((word) => text.includes(word));
+    const named = items.filter((item) => (words.length || !item.searchOnly) && has(item.text));
+    // Posts that only mention the words follow the ones that are about them.
+    const mentions = items
+      .filter((item) => item.body && !named.includes(item) && has(`${item.text} ${item.body}`))
+      .map((item) => ({ ...item, note: 'in the text' }));
+    if (!words.length || !mentions.length) return named;
+    const after = named.findLastIndex((item) => item.kind === 'page' || item.kind === 'post') + 1;
+    return [...named.slice(0, after), ...mentions, ...named.slice(after)];
+  }, [items, words]);
   const at = Math.min(active, shown.length - 1);
 
   // One highlight slides between the rows; it is placed under the active one.
@@ -204,6 +261,13 @@ export default function Palette({ go, state, onClose }) {
     if (item?.search) {
       search(item.search);
       inputRef.current?.focus();
+      return;
+    }
+    if (item?.copy) {
+      navigator.clipboard?.writeText(item.copy).then(
+        () => setCopied(true),
+        () => {},
+      );
       return;
     }
     onClose();
@@ -292,9 +356,15 @@ export default function Palette({ go, state, onClose }) {
                   {item.swatch ? (
                     <span className="palette-swatch" data-palette={item.swatch} />
                   ) : (
-                    <Icon name={KINDS[item.kind][1]} />
+                    <Icon name={item.icon || (item.copy ? 'copy' : KINDS[item.kind][1])} />
                   )}
                   <span className="palette-label">{marked(item.label, words)}</span>
+                  {item.note && <span className="palette-note">{item.note}</span>}
+                  {item.copy && copied && (
+                    <span className="palette-note is-done" role="status">
+                      copied
+                    </span>
+                  )}
                   {item.swatch === worn && <Icon name="check" className="palette-check" />}
                   {item.hint && (
                     <span className="palette-hint">
@@ -316,7 +386,7 @@ export default function Palette({ go, state, onClose }) {
             <kbd>↓</kbd> move
           </span>
           <span>
-            <kbd>enter</kbd> run
+            <kbd>enter</kbd> {shown[at]?.copy ? 'copy' : KINDS[shown[at]?.kind || 'action'][2]}
           </span>
           <span className="palette-count">
             {shown.length} result{shown.length === 1 ? '' : 's'}

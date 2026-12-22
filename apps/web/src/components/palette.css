@@ -182,6 +182,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.palette-note {
+  color: var(--foreground-subtle);
+  font-size: var(--text-xs);
+}
+.palette-note.is-done {
+  color: var(--success);
+}
 .palette-empty {
   margin: 0;
   padding: 16px;

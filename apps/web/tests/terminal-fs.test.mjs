@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   buildVirtualFs,
   completeInput,
+  grepText,
   listDirectory,
+  listFiles,
   renderTree,
   resolveNode,
   resolvePath,
@@ -123,4 +125,17 @@ test('Tab autocomplete completes commands and nested filesystem paths', () => {
   assert.equal(tree.ok, true);
   assert.ok(tree.text.includes('blogs/ (2)'));
   assert.ok(tree.text.includes('links/ (3)'));
+});
+
+test('grep walks visible files and numbers the lines it finds', () => {
+  const files = listFiles(sampleFs, '~', '~/Documents/blogs');
+  assert.equal(files.length, 2);
+  assert.ok(files.every((file) => file.node.kind !== 'dir' && file.path.endsWith('.md')));
+  assert.equal(listFiles(sampleFs, '~', '~/nope'), null);
+
+  assert.deepEqual(grepText('# Title\n\n  Argo CD syncs\nno match\nargo cd again', 'argo cd'), [
+    { line: 3, text: 'Argo CD syncs' },
+    { line: 5, text: 'argo cd again' },
+  ]);
+  assert.deepEqual(grepText(undefined, 'x'), []);
 });

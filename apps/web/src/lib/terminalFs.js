@@ -2,6 +2,7 @@
 // Pure JS (no JSX or browser APIs) so path resolution, `ls` flags, directory
 // item counts, tree rendering, and Tab autocomplete are cleanly unit-tested.
 import { buildLinkServices } from './linksDirectory.js';
+import { skillList } from './skills.js';
 import { PALETTES } from './theme.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -145,7 +146,9 @@ export function buildVirtualFs({
         .map((line) => `- ${line}`),
       '',
     ]),
-    ...(resume.skills?.length ? ['## Skills', '', resume.skills.join(', '), ''] : []),
+    ...(skillList(resume.skills).length
+      ? ['## Skills', '', skillList(resume.skills).join(', '), '']
+      : []),
   ]
     .filter((line) => line !== undefined)
     .join('\n');
@@ -161,7 +164,7 @@ export function buildVirtualFs({
     )
     .join('\n\n');
 
-  const skillsTxt = (resume.skills || []).join('\n');
+  const skillsTxt = skillList(resume.skills).join('\n');
 
   const services = buildLinkServices(links, profile);
   const linkFiles = services.map((service) => {
@@ -558,6 +561,30 @@ export function renderTree(fs, cwd, rawTarget = '') {
   return { ok: true, text: lines.join('\n') };
 }
 
+/** Every visible file at or under a path, as `{ node, path }`, for `grep`. */
+export function listFiles(fs, cwd, rawTarget = '') {
+  const start = resolveNode(fs, cwd, rawTarget);
+  if (!start) return null;
+  const files = [];
+  const walk = ({ node, path }) => {
+    if (node.kind !== 'dir') return files.push({ node, path });
+    for (const child of node.children) {
+      if (!child.hidden) walk({ node: child, path: `${path}/${child.name}` });
+    }
+  };
+  walk(start);
+  return files;
+}
+
+/** The lines of `text` holding `words`, in either case: `[{ line, text }]`, numbered from 1. */
+export function grepText(text, words) {
+  const wanted = words.toLowerCase();
+  return String(text || '')
+    .split('\n')
+    .map((row, i) => ({ line: i + 1, text: row.trim() }))
+    .filter((row) => row.text.toLowerCase().includes(wanted));
+}
+
 function commonPrefix(strings) {
   if (!strings.length) return '';
   let prefix = strings[0];
@@ -569,7 +596,7 @@ function commonPrefix(strings) {
   return prefix;
 }
 
-const PATH_COMMANDS = new Set(['ls', 'cd', 'cat', 'vi', 'vim', 'nvim', 'open', 'tree']);
+const PATH_COMMANDS = new Set(['ls', 'cd', 'cat', 'grep', 'vi', 'vim', 'nvim', 'open', 'tree']);
 
 /**
  * Compute Tab autocomplete & live inline ghost suggestion for the current input.

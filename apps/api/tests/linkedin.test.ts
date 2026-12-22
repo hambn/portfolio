@@ -116,8 +116,8 @@ test('profile and both images are cached and survive failed hourly refreshes', a
   failing = true;
   await assert.rejects(refreshLinkedIn(services));
   assert.equal((await (await request()).json()).name, 'Hamed & Team');
-  now += 8 * 86400000;
-  assert.equal((await request()).status, 503);
+  now += 30 * 86400000;
+  assert.equal((await request()).status, 200);
 });
 
 test('cold failures are throttled and unsafe redirects or oversized HTML cannot populate the cache', async () => {
@@ -226,7 +226,7 @@ test('public guest navigation follows redirects and keeps guest cookies off imag
         profileRequests++;
         assert.match(headers.get('user-agent') || '', /Android 15; Pixel 9/);
         assert.equal(headers.get('referer'), 'https://www.google.com/');
-        assert.equal(headers.get('cookie'), 'lang=v; bcookie="v;');
+        assert.equal(headers.get('cookie'), null);
         assert.equal(headers.get('sec-ch-ua-mobile'), '?1');
         if (profileRequests === 1)
           return new Response(null, {

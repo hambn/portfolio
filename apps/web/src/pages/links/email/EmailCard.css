@@ -1,17 +1,19 @@
 .em-card {
   --em-bg: #1e1f20;
   --em-bgHead: #131314;
-  --em-border: #444746;
-  --em-div: #333537;
+  --em-bar: #2d2f31;
+  --em-div: #37393b;
   --em-input: #282a2c;
-  --em-blue: #8ab4f8;
-  --em-red: #f28b82;
-  --em-logo: #ea4335;
+  --em-blue: #a8c7fa;
+  --em-send: #a8c7fa;
+  --em-sendH: #bfd6fb;
+  --em-sendText: #062e6f;
   --em-text: #e3e3e3;
-  --em-muted: #9aa0a6;
+  --em-muted: #a9aeb4;
   --em-faint: #8e918f;
-  --em-sendText: #202124;
-  --em-sendH: #aecbfa;
+  --em-snack: #e3e3e3;
+  --em-snackText: #1f1f1f;
+  --em-snackError: #8c1d18;
   font-family:
     'Roboto Variable',
     Roboto,
@@ -27,16 +29,19 @@
 [data-theme='light'] .em-card {
   --em-bg: #ffffff;
   --em-bgHead: #f8fafd;
-  --em-border: #dadce0;
-  --em-div: #e8eaed;
+  --em-bar: #f2f6fc;
+  --em-div: #e5e8ec;
   --em-input: #f1f3f4;
-  --em-blue: #1a73e8;
-  --em-red: #ea4335;
-  --em-text: #202124;
-  --em-muted: #5f6368;
-  --em-faint: #80868b;
+  --em-blue: #0b57d0;
+  --em-send: #0b57d0;
+  --em-sendH: #0a4cb6;
   --em-sendText: #ffffff;
-  --em-sendH: #1765cc;
+  --em-text: #1f1f1f;
+  --em-muted: #5f6368;
+  --em-faint: #70757a;
+  --em-snack: #303134;
+  --em-snackText: #f1f3f4;
+  --em-snackError: #ffb4ab;
   color-scheme: light;
 }
 .em-card :is(a, button):focus-visible {
@@ -44,47 +49,84 @@
   outline-offset: 2px;
 }
 .em-header {
+  border-bottom: 1px solid var(--em-div);
   background: var(--em-bgHead);
 }
-.em-logo {
-  fill: var(--em-logo);
+/* The compose window's own title bar. */
+.em-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -18px;
+  padding: 9px 18px;
+  background: var(--em-bar);
+  color: var(--em-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.em-saved {
+  color: var(--em-muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 .em-mailto {
   font-size: 12px;
   color: var(--em-muted);
   text-decoration: none;
 }
-.em-mailto:hover {
-  text-decoration: underline;
-}
 .em-send {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 22px;
+  min-height: 36px;
+  padding: 8px 24px;
   border-radius: 100px;
   border: none;
   font-size: 14px;
   font-weight: 500;
   font-family: inherit;
-  background: var(--em-blue);
+  background: var(--em-send);
   color: var(--em-sendText);
   cursor: pointer;
   transition:
     background 0.15s,
     box-shadow 0.15s;
 }
-.em-send:hover {
-  background: var(--em-sendH);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+.em-discard {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0 -8px 0 auto;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--em-muted);
+  cursor: pointer;
+}
+.em-discard:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .em-mailto:hover {
+    text-decoration: underline;
+  }
+  .em-send:hover {
+    background: var(--em-sendH);
+    box-shadow: 0 1px 3px #0000003d;
+  }
+  .em-discard:not(:disabled):hover {
+    background: var(--em-input);
+    color: var(--em-text);
+  }
 }
 .em-actions {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 16px;
-  border-top: 1px solid var(--em-div);
 }
 .em-body-field {
   resize: vertical;
@@ -97,8 +139,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
-  padding: 10px 0;
+  min-height: 46px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--em-div);
 }
 .em-row-label {
@@ -123,7 +165,7 @@
 }
 .em-form {
   position: relative;
-  padding: 8px 24px 20px;
+  padding: 0 18px 14px;
   display: flex;
   flex-direction: column;
 }
@@ -141,7 +183,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--em-red);
+  background: #b3261e;
   color: #fff;
   display: flex;
   align-items: center;
@@ -159,20 +201,8 @@
   white-space: nowrap;
 }
 
-/* Compose title strip — the "New Message" bar of a Gmail compose window. */
-.em-compose-bar {
-  padding: 10px 24px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--em-text);
-  background: var(--em-bgHead);
-  border-top: 1px solid var(--em-border);
-  border-bottom: 1px solid var(--em-div);
-}
-
 /* Use the existing divider as the field focus indicator. */
-.em-field-row,
-.em-message {
+.em-field-row {
   transition: border-color 0.15s;
 }
 .em-field-row:focus-within {
@@ -190,36 +220,30 @@
   white-space: nowrap;
 }
 
-.em-status {
-  flex-basis: 100%;
-  font-size: 12.5px;
+/* What became of the message, in the dark bar Gmail shows at the bottom. */
+.em-snack {
+  margin: 12px 0 0;
+  padding: 11px 16px;
+  border-radius: 4px;
+  background: var(--em-snack);
+  color: var(--em-snackText);
+  font-size: 13.5px;
   line-height: 1.45;
 }
-.em-status.is-error {
-  color: var(--em-red);
-}
-.em-status.is-sent {
-  color: var(--em-blue);
+.em-snack.is-error {
+  color: var(--em-snackError);
 }
 .em-send:disabled {
   opacity: 0.6;
   cursor: progress;
 }
 .em-message {
-  margin: 16px 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--em-div);
-}
-.em-message:focus-within {
-  border-left-color: var(--em-blue);
+  margin: 10px 0 14px;
 }
 .em-card .em-row-field:focus-visible {
   outline: none;
 }
 @container (max-width: 480px) {
-  .em-form {
-    padding: 8px 16px 16px;
-  }
   .em-row-field {
     font-size: 16px;
   }

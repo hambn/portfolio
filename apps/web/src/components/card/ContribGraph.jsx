@@ -61,6 +61,8 @@ const yearTotal = (data) =>
     ? data.total.lastYear
     : data.contributions.reduce((sum, day) => sum + (day.count || 0), 0);
 
+const YEAR_WEEKS = 53;
+
 const dayOfWeek = (date) => new Date(`${date}T00:00:00`).getDay();
 
 function weeksOf(days) {
@@ -74,7 +76,12 @@ function weeksOf(days) {
     }
   }
   if (week.length) weeks.push([...week, ...Array(7 - week.length).fill(null)]);
-  return weeks.slice(-53);
+  // A shorter history keeps the year's width, blank up to where it starts, so
+  // its few columns are not stretched across the card.
+  const blank = Array.from({ length: Math.max(0, YEAR_WEEKS - weeks.length) }, () =>
+    Array(7).fill(null),
+  );
+  return [...blank, ...weeks.slice(-YEAR_WEEKS)];
 }
 
 // A label over the first week of each month, as GitHub places them. A month

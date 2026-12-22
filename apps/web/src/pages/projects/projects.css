@@ -64,20 +64,6 @@
   color: var(--foreground);
 }
 
-.lang-bar {
-  display: flex;
-  gap: 2px;
-  height: 6px;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-.lang-bar span {
-  min-width: 4px;
-  transition: opacity var(--transition-base);
-}
-.lang-bar[data-filtered] span:not(.is-on) {
-  opacity: 0.2;
-}
 .projects-langs {
   display: flex;
   flex-wrap: wrap;
@@ -265,9 +251,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  /* Topics, language and date arrive from /api/site; their room is there from
-     the first paint, so nothing below the cards moves. */
-  min-height: 292px;
+  /* Language and date arrive from /api/site; their room is there from the
+     first paint, so nothing below the cards moves. */
+  min-height: 212px;
   padding: 18px 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -289,28 +275,15 @@
 .project-card .project-desc {
   margin-top: 6px;
 }
-.project-topics {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 16px;
-}
-.project-topics li {
-  padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--foreground-subtle);
-  font-size: var(--text-xs);
-}
 /* Pinned to the bottom so cards side by side line their footers up. */
 .project-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  min-height: 19px;
+  min-height: 37px;
   margin-top: auto;
+  padding-top: 16px;
   color: var(--foreground-subtle);
   font-size: var(--text-xs);
 }
@@ -392,6 +365,10 @@
   color: var(--foreground-subtle);
   font-size: var(--text-xs);
 }
+/* Two columns down the whole list: the dots line up, and so do the dates. */
+.repo-facts .project-lang {
+  min-width: 12ch;
+}
 .repo-facts .project-pushed {
   min-width: 8ch;
   text-align: right;
@@ -446,7 +423,8 @@
     flex-direction: column;
     padding-inline: 14px;
   }
-  .repo-facts .project-pushed {
+  .repo-facts > .project-lang,
+  .repo-facts > .project-pushed {
     min-width: 0;
   }
 }

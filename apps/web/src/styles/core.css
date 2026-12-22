@@ -116,6 +116,13 @@ li {
   }
 }
 
+/* Found text (components/Marked.jsx) */
+mark {
+  border-radius: 2px;
+  background: var(--primary-subtle);
+  color: var(--foreground);
+}
+
 /* ── Selection ── */
 ::selection {
   background: color-mix(in srgb, var(--primary) 30%, transparent);
@@ -295,17 +302,20 @@ html.theme-switching *::after {
   justify-content: center;
 }
 /* At the very top there is nothing under the bar, so it has no edge; the glass
- * and the hairline come in over the first scrolled pixels. */
+ * and the hairline come in over the first scrolled pixels. A page too short to
+ * scroll has no timeline and keeps the bare bar. */
 @supports (animation-timeline: scroll()) {
   .site-nav:not([data-island]) {
+    background: transparent;
+    border-bottom-color: transparent;
     animation: nav-settle linear both;
     animation-timeline: scroll(root);
     animation-range: 0 48px;
   }
   @keyframes nav-settle {
-    from {
-      background-color: transparent;
-      border-bottom-color: transparent;
+    to {
+      background-color: var(--glass);
+      border-bottom-color: var(--hairline);
     }
   }
 }
@@ -564,7 +574,21 @@ html.theme-switching *::after {
   font-size: var(--text-xs);
   color: var(--foreground-muted);
   white-space: nowrap;
-  padding: 12px 14px;
+  /* two columns of groups, filled downwards */
+  columns: 2;
+  column-gap: 32px;
+  padding: 16px 18px 0;
+}
+.keys-panel section {
+  /* room below, not above: either column can start with any group */
+  padding-bottom: 16px;
+  break-inside: avoid;
+}
+.keys-panel h2 {
+  margin-bottom: 8px;
+  color: var(--foreground-subtle);
+  font-size: inherit;
+  font-weight: 400;
 }
 .keys-panel dl {
   display: grid;
@@ -578,6 +602,7 @@ html.theme-switching *::after {
 }
 .keys-panel dt {
   display: flex;
+  align-items: center;
   gap: 4px;
 }
 .keys-panel dd {
@@ -592,6 +617,11 @@ html.theme-switching *::after {
 @media (max-width: 639px) {
   .site-footer-shell {
     display: none;
+  }
+  .keys-panel {
+    columns: 1;
+    max-height: calc(100dvh - 116px);
+    overflow-y: auto;
   }
 }
 /* Inline failure notice with an optional retry (components/ErrorState.jsx). */
@@ -651,6 +681,16 @@ html.theme-switching *::after {
 }
 .not-found-error {
   color: var(--destructive);
+}
+.not-found-guess {
+  margin: 0 0 6px 19px;
+  color: var(--foreground-muted);
+}
+.not-found-guess a {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-decoration-color: var(--primary-ring);
+  text-underline-offset: 3px;
 }
 .not-found-back {
   /* its prompt lines up with the ones in the session above */

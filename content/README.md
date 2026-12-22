@@ -33,7 +33,7 @@ description), `intro` (paragraphs on the home page) and `avatar`.
 - `branches[]` drives the git graph on the home page: one branch per company,
   degree or project, whose `commits[]` are its roles or stages (`text` is the
   subject line, `body[]` the message). `milestone: true` draws a hollow dot.
-- `skills[]` and `born` round it out. The file's own `_comment` explains the
+- `skills{}` (tools by area) and `born` round it out. The file's own `_comment` explains the
   graph in more detail.
 
 ## Links
@@ -44,6 +44,8 @@ description), `intro` (paragraphs on the home page) and `avatar`.
   vendor-verified sending identity) and `provider`.
 - `discord.userId`, `spotify.userId`, `github.username`, `gitlab.username`,
   `steam.handle`, and `handle` + `url` for `x`, `telegram` and `linkedin`.
+- Nothing else about a profile belongs here: names, pictures, colours and
+  statuses are read live, and what a provider does not report is left out.
 - `apiEndpoint` points a card at the API route that serves it. A card with one
   reads the API and falls back to the provider itself if the API is down; the
   GitHub and GitLab cards work without one too, asking the provider straight

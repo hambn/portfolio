@@ -66,14 +66,11 @@
 }
 
 /* ── Header ── */
-.gh-head {
+.gh-header {
   background: var(--gh-bg-head);
   border-bottom: 1px solid var(--gh-border);
 }
-.gh-head.is-collapsed {
-  border-bottom: none;
-}
-.gh-mark {
+.gh-brand > svg {
   color: var(--gh-text);
 }
 /* GitHub's own UI sets the "GitHub" lockup at semibold, not black. */
@@ -81,10 +78,6 @@
   color: var(--gh-text);
   font-weight: 600;
   letter-spacing: -0.25px;
-}
-.gh-loading {
-  font-size: 11px;
-  color: var(--gh-muted);
 }
 /* ── Layout ──
  * One column, as github.com stacks a profile on a narrow screen: identity,
@@ -95,7 +88,7 @@
   padding: 20px 16px;
 }
 .gh-body.is-pending {
-  min-height: 1100px;
+  min-height: 1388px;
 }
 
 /* ── Profile ── */
@@ -527,6 +520,68 @@
   overflow-wrap: anywhere;
 }
 
+/* Pull requests */
+.gh-pulls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+.gh-pulls li + li {
+  border-top: 1px solid var(--gh-border);
+}
+.gh-pull {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+}
+.gh-pull:hover,
+.gh-pulls-more:hover {
+  background: var(--gh-btn);
+}
+.gh-pull .gh-octicon {
+  color: #3fb950;
+}
+.gh-pull[data-state='merged'] .gh-octicon {
+  color: #a371f7;
+}
+.gh-pull[data-state='closed'] .gh-octicon {
+  color: #f85149;
+}
+.gh-pull-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-pull:hover .gh-pull-title {
+  color: var(--gh-accent);
+}
+.gh-pull-meta {
+  font-size: 12px;
+  color: var(--gh-muted);
+  white-space: nowrap;
+}
+.gh-pulls-more {
+  display: block;
+  padding: 8px 14px;
+  font-size: 12px;
+  text-align: center;
+}
+.gh-card .gh-pulls-more {
+  color: var(--gh-accent);
+}
+@container (max-width: 520px) {
+  .gh-pull {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 1px;
+  }
+  .gh-pull-meta {
+    grid-column: 2;
+  }
+}
+
 /* Pinned */
 .gh-pinned {
   display: grid;
@@ -634,7 +689,7 @@
     padding: 24px;
   }
   .gh-body.is-pending {
-    min-height: 870px;
+    min-height: 1083px;
   }
   .gh-profile {
     flex-wrap: nowrap;

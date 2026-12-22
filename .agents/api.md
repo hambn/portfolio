@@ -26,7 +26,7 @@ time, and background tasks. Keep platform globals in adapters and entrypoints.
   holds the form token and the send limits, `contact.ts` is the route.
 - `src/lib/`: bounded HTTP reads, HTML parsing, schemas, cache policy, presence protocol.
   `lib/ttl.ts` holds the named cache lifetimes; `lib/snapshot.ts` holds the shared
-  persisted-snapshot serving (retry cooldown, 7-day stale limit, image download, image responses cached per
+  persisted-snapshot serving (retry cooldown, 7-day stale limit for X and Telegram, image download, image responses cached per
   snapshot version). `lib/persisted.ts` is the same idea for plain JSON: the last
   good answer is kept in state and served while the source is slow or down.
 - `src/media/`: cached image responses. The allowlisted image sources and asset
@@ -146,14 +146,15 @@ images, data requests, and the live presence socket go through the API.
 | `/discord` | 60 seconds |
 | `/discord/avatar` | 1 hour |
 | `/discord/socket` | WebSocket relay, subscription pinned to configured Discord ID |
-| `/linkedin`, `/x` | Uncached JSON from hourly persisted snapshot; stale limit 7 days |
+| `/linkedin` | Uncached JSON from hourly persisted snapshot; the last good one is served until LinkedIn answers again |
+| `/x` | Uncached JSON from hourly persisted snapshot; stale limit 7 days |
 | `/linkedin/avatar`, `/linkedin/banner`, `/x/avatar`, `/x/banner` | Persisted snapshot image. The URL the profile JSON links to carries a fingerprint of the image (`v`), stays the same until the picture changes, and is `immutable` for 30 days; without `v`, 1 hour |
 | `/telegram` | Uncached JSON from hourly persisted snapshot; stale limit 7 days |
 | `/telegram/avatar` | Persisted snapshot image; versioned and cached like the LinkedIn and X images |
 | `/github`, `/github/contributions` | 1 hour, configured GitHub account only; the last good answer is kept and served if GitHub fails. `/github` also carries stars, languages, recent PRs and the profile page's extras (`page`). `/github/contributions?year=2025` answers one calendar year instead of the last 12 months |
 | `/github/repos` | 1 hour; the account's public repositories in the projects page's shape. `sort=interest\|stars\|pushed\|name`, `limit=1..100`, `forks=0`, `archived=0`, `language=<name>` (answered from the stored list, not response-cached: the value is free text) |
 | `/projects` | Whole projects page in one response, from an hourly persisted snapshot; 5 minutes. `host=github,gitlab` keeps only those hosts' sections |
-| `/gitlab` | 1 hour, configured GitLab account only; the last good answer is kept and served if GitLab fails |
+| `/gitlab` | 1 hour, configured GitLab account only; the last good answer is kept and served if GitLab fails. An account that was renamed is found under its new name |
 | `/gitlab/contributions` | 1 hour; the account's activity calendar for the last 12 months, in the same shape as `/github/contributions`. GitLab does not serve it cross-origin, so the card can only draw it through this route |
 | `/media/<provider>/<asset>` | 24 hours, allowlisted raster image proxy |
 

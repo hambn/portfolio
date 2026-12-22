@@ -1,6 +1,6 @@
 // Links.jsx — social cards page.
 // Each card and its styles live in their own folder; config comes from
-// contents/links/links.json (no hardcoded IDs/handles here).
+// content/links/links.json (no hardcoded IDs/handles here).
 import '../../components/card/cards.css';
 import './link-cards.css';
 import './link-fonts.css';
@@ -8,14 +8,16 @@ import React, { useEffect, useMemo } from 'react';
 import { apiUrl } from '../../lib/api.js';
 import { EXTERNAL } from '../../lib/external.js';
 import { writeCollapsed } from '../../lib/cardState.js';
-import { findLinkService } from '../../lib/linksDirectory.js';
-import { useSiteCard } from '../../lib/siteFeed.js';
+import { buildLinkServices, findLinkService } from '../../lib/linksDirectory.js';
+import { buildVCard, downloadVCard } from '../../lib/vcard.js';
 import { useContent } from '../../hooks/useContent.js';
 import NotFound from '../../components/NotFound.jsx';
 import ErrorState from '../../components/ErrorState.jsx';
 import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import Icon from '../../components/Icon.jsx';
-import JumpBar, { pulseCard } from './JumpBar.jsx';
+import { CardHandle } from './CardFrame.jsx';
+import JumpBar from './JumpBar.jsx';
+import { collapsedKey, pulseCard } from './cardJump.js';
 import { LinksFeed } from './LinksFeed.jsx';
 import { EmailCard } from './email/EmailCard.jsx';
 import { DiscordCard } from './discord/DiscordCard.jsx';
@@ -30,14 +32,13 @@ import { SteamCard } from './steam/SteamCard.jsx';
 // How long a deep-linked card is held in place while the page fills in.
 const DEEP_LINK_HOLD_MS = 6000;
 
-const PRESENCE_LABEL = {
-  online: 'online on discord',
-  idle: 'idle on discord',
-  dnd: 'busy on discord',
-};
-
-function cardList(config) {
-  return [
+// The page's cards, in order. `half` cards share a row with their neighbour
+// where there is room for two.
+function cardList(config, profile) {
+  const handles = new Map(
+    buildLinkServices(config, profile).map((service) => [service.cardId, service.handle]),
+  );
+  const cards = [
     config.email && {
       id: 'email',
       slug: 'email',
@@ -48,12 +49,14 @@ function cardList(config) {
       id: 'dc',
       slug: 'discord',
       label: 'Discord',
-      node: <DiscordCard userId={config.discord.userId} apiEndpoint={config.discord.apiEndpoint} />,
+      half: true,
+      node: <DiscordCard {...config.discord} />,
     },
     config.telegram && {
       id: 'tg',
       slug: 'telegram',
       label: 'Telegram',
+      half: true,
       node: (
         <TelegramCard
           username={config.telegram.username}
@@ -67,7 +70,15 @@ function cardList(config) {
       id: 'x',
       slug: 'x',
       label: 'X',
+      half: true,
       node: <XCard handle={config.x.handle} url={config.x.url} />,
+    },
+    config.linkedin && {
+      id: 'li',
+      slug: 'linkedin',
+      label: 'LinkedIn',
+      half: true,
+      node: <LinkedInCard handle={config.linkedin.handle} url={config.linkedin.url} />,
     },
     config.github && {
       id: 'gh',
@@ -93,12 +104,6 @@ function cardList(config) {
         />
       ),
     },
-    config.linkedin && {
-      id: 'li',
-      slug: 'linkedin',
-      label: 'LinkedIn',
-      node: <LinkedInCard handle={config.linkedin.handle} url={config.linkedin.url} />,
-    },
     config.spotify?.userId && {
       id: 'sp',
       slug: 'spotify',
@@ -122,13 +127,32 @@ function cardList(config) {
       ),
     },
   ].filter(Boolean);
+  return cards.map((card) => ({ ...card, handle: handles.get(card.id) || '' }));
+}
+
+// The whole page as one contact for an address book.
+function SaveContact({ config, profile }) {
+  const save = () => {
+    const card = buildVCard({
+      profile: profile || {},
+      links: config,
+      services: buildLinkServices(config, profile || {}),
+      site: window.location.origin,
+    });
+    downloadVCard(card, `${profile?.handle || 'contact'}.vcf`);
+  };
+  return (
+    <button type="button" className="links-action" onClick={save}>
+      <Icon name="contact" />
+      save contact
+    </button>
+  );
 }
 
 export default function Links({ route }) {
   const { data: config, error, retry } = useContent('links');
   const { data: profile } = useContent('profile');
-  const discordFeed = useSiteCard('discord');
-  const cards = useMemo(() => (config ? cardList(config) : []), [config]);
+  const cards = useMemo(() => (config ? cardList(config, profile) : []), [config, profile]);
   const serviceSlug = (route || '').split('/')[1] || '';
   const focusedService = useMemo(
     () => (config && serviceSlug ? findLinkService(config, serviceSlug, profile) : null),
@@ -145,7 +169,7 @@ export default function Links({ route }) {
       cards.find((c) => c.slug === param || c.id === param) ||
       cards.find((c) => c.id === hash || c.slug === hash);
     if (!target) return undefined;
-    writeCollapsed(`${target.id}_card_collapsed`, false);
+    writeCollapsed(collapsedKey(target.id), false);
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 'auto'
       : 'smooth';
@@ -181,12 +205,6 @@ export default function Links({ route }) {
     };
   }, [cards, serviceSlug]);
 
-  const rawStatus =
-    discordFeed.status === 'ready'
-      ? discordFeed.data?.status || discordFeed.data?.discord_status
-      : null;
-  const liveStatus = rawStatus && PRESENCE_LABEL[rawStatus] ? rawStatus : null;
-
   if (error)
     return (
       <main className="links-page">
@@ -203,7 +221,8 @@ export default function Links({ route }) {
       </main>
     );
 
-  if (serviceSlug && !focusedService) return <NotFound route={route} />;
+  if (serviceSlug && !focusedService)
+    return <NotFound route={route} names={cards.map((card) => card.slug)} />;
 
   return (
     <main className="links-page">
@@ -213,22 +232,7 @@ export default function Links({ route }) {
             <h1 className="page-title">links</h1>
             <p className="page-sub">find me around the web</p>
           </div>
-          {liveStatus && (
-            <button
-              type="button"
-              className="links-live-pill"
-              onClick={() => {
-                const el = document.getElementById('card-dc');
-                if (!el) return;
-                writeCollapsed('dc_card_collapsed', false);
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                pulseCard(el);
-              }}
-            >
-              <span className={`links-live-dot is-${liveStatus}`} aria-hidden="true" />
-              {PRESENCE_LABEL[liveStatus]}
-            </button>
-          )}
+          <SaveContact config={config} profile={profile} />
         </div>
 
         {focusedService && (
@@ -251,16 +255,22 @@ export default function Links({ route }) {
         )}
       </div>
 
-      <JumpBar cards={cards} />
-
-      {/* One /links request seeds every card below; see LinksFeed.jsx. */}
+      {/* One request seeds the bar and every card; see LinksFeed.jsx. */}
       <LinksFeed config={config}>
+        <JumpBar cards={cards} />
         <div className="links-list">
           {/* Cards render provider data this site does not control; a field in
               an unexpected shape hides that one card instead of the whole page. */}
           {cards.map((card) => (
-            <div key={card.id} id={`card-${card.id}`} className="links-item">
-              <ErrorBoundary>{card.node}</ErrorBoundary>
+            <div
+              key={card.id}
+              id={`card-${card.id}`}
+              className={`links-item${card.half ? ' is-half' : ''}`}
+              data-svc={card.id}
+            >
+              <CardHandle.Provider value={card.handle}>
+                <ErrorBoundary>{card.node}</ErrorBoundary>
+              </CardHandle.Provider>
             </div>
           ))}
         </div>

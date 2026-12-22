@@ -3,15 +3,18 @@
   "featured": [
     {
       "repo": "https://github.com/hambn/portfolio",
-      "description": "This site: a prerendered React portfolio with a small TypeScript API behind its live cards."
+      "description": "This site: a prerendered React portfolio with a small TypeScript API behind its live cards.",
+      "url": "https://hgh.dev"
     },
     {
-      "repo": "https://github.com/hambn/tool-containers"
+      "repo": "https://github.com/hambn/tool-containers",
+      "description": "Images, configs and docs for useful containers.",
+      "url": "https://tool-containers.hgh.dev"
     }
   ],
   "accounts": [
     { "host": "github", "username": "hambn" },
     { "host": "codeberg", "username": "" },
-    { "host": "gitlab", "username": "ham_bn" }
+    { "host": "gitlab", "username": "hambn" }
   ]
 }

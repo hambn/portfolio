@@ -4,13 +4,18 @@ import '../link-fonts.css';
 import './DiscordCard.css';
 // Uses the API profile endpoint and its live presence relay, and Lanyard
 // itself when the API is not configured or cannot be reached.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { decorationUrl } from '@portfolio/shared/discord';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
 import { useCardSource } from '../../../hooks/useCardSource.js';
+import { useCopy } from '../../../hooks/useCopy.js';
+import { useArtTint } from '../../../hooks/useArtTint.js';
+import { useOnScreenClock } from '../../../hooks/useOnScreenClock.js';
+import Icon from '../../../components/Icon.jsx';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { useLanyardPresence } from './useLanyardPresence.js';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import { BRAND_ICON } from '../brandIcons.js';
 
 // The dot's colour for each status is in DiscordCard.css (.dc-status-<status>).
@@ -85,18 +90,77 @@ function formatDuration(ms) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function activityTiming(activity, now) {
-  const start = Number(activity?.timestamps?.start);
-  const end = Number(activity?.timestamps?.end);
-  if (!Number.isFinite(start) || start <= 0) return null;
-
+function activityTiming(start, end, now) {
   const elapsed = Math.max(0, now - start);
-  const total = Number.isFinite(end) && end > start ? end - start : null;
+  const total = end > start ? end - start : null;
   return {
     elapsed: formatDuration(total ? Math.min(elapsed, total) : elapsed),
     total: total ? formatDuration(total) : null,
-    progress: total ? Math.min(1, Math.max(0, elapsed / total)) : null,
+    progress: total ? Math.min(1, elapsed / total) : null,
   };
+}
+
+// The running time of one activity, ticking on its own so that the rest of the
+// card is not rendered again every second.
+function ActivityTime({ timestamps, title }) {
+  const ref = useRef(null);
+  const now = useOnScreenClock(ref, Date.now);
+  const start = Number(timestamps?.start);
+  if (!(start > 0)) return null;
+  const { elapsed, total, progress } = activityTiming(start, Number(timestamps.end), now || start);
+  if (!total)
+    return (
+      <div className="dc-activity-game-time" ref={ref}>
+        <ActivityIcon />
+        <span>{elapsed}</span>
+      </div>
+    );
+  return (
+    <div className="dc-activity-timing" ref={ref}>
+      <span>{elapsed}</span>
+      <span
+        className="dc-activity-progress"
+        role="progressbar"
+        aria-label={`${title} progress`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+      >
+        <span style={{ transform: `scaleX(${progress})` }} />
+      </span>
+      <span>{total}</span>
+    </div>
+  );
+}
+
+// Every Discord id starts with the moment its account was made.
+const DISCORD_EPOCH = 1420070400000;
+const memberSince = (id) =>
+  new Date(Number(BigInt(id) >> 22n) + DISCORD_EPOCH).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+// The name to add as a friend; pressing it copies it, as it does in Discord.
+function Username({ name }) {
+  const [copied, copy] = useCopy(name);
+  return (
+    <button
+      type="button"
+      className="dc-username"
+      onClick={copy}
+      title="Copy username"
+      aria-label={`Copy username ${name}`}
+    >
+      {name}
+      <Icon name={copied ? 'check' : 'copy'} />
+      <span className="sr-only" aria-live="polite">
+        {copied ? 'Copied' : ''}
+      </span>
+    </button>
+  );
 }
 
 function ActivityArtwork({ src, alt, isGame }) {
@@ -130,8 +194,8 @@ const lanyardDirect = (userId) => async (signal) => {
 };
 const hasUser = (data) => Boolean(data?.username || data?.discord_user?.username);
 
-export function DiscordCard({ userId, apiEndpoint }) {
-  const [collapsed, toggleCollapse] = useCollapsed('dc_card_collapsed');
+export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint }) {
+  const [collapsed] = useCollapsed(collapsedKey('dc'));
   const lanyardData = useLanyardPresence(userId, !collapsed, Boolean(apiEndpoint));
   const direct = useMemo(() => (userId ? lanyardDirect(userId) : null), [userId]);
   // While the socket is delivering presence, polling would only repeat it; a
@@ -161,74 +225,48 @@ export function DiscordCard({ userId, apiEndpoint }) {
       ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith('a_') ? 'gif' : 'webp'}?size=128`
       : null;
   const avatarUrl = mediaUrl(avatarSource);
+  // What Discord does for a profile with no banner of its own.
+  const tint = useArtTint(avatarUrl);
+  const decoration = mediaUrl(
+    flat ? raw.decoration : decorationUrl(user?.avatar_decoration_data?.asset),
+  );
   const activities = raw?.activities || [];
   const customStatus = activities.find((activity) => activity.type === 4);
   const liveActivities = activities.filter((activity) => activity.type !== 4);
-  const hasTimedActivity = liveActivities.some((activity) => activity.timestamps?.start);
-  // Start at a deterministic value for SSR hydration, then begin the clock
-  // once a timed activity is present in the browser.
-  const [now, setNow] = useState(0);
+  // Only the socket says where they are signed in.
+  const device =
+    status !== 'offline' && raw?.active_on_discord_mobile && !raw.active_on_discord_desktop
+      ? 'mobile'
+      : raw?.active_on_discord_desktop
+        ? 'desktop'
+        : null;
   const profileUrl = `https://discord.com/users/${userId}`;
-  const [copied, copyLink] = useCopy(profileUrl);
-
-  // A collapsed card shows no timers; expanding re-reads the time straight away.
-  useEffect(() => {
-    if (!hasTimedActivity || collapsed) return undefined;
-    const tick = () => setNow(Date.now());
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, [hasTimedActivity, collapsed]);
 
   return (
-    <div className="dc-card link-card">
-      <div className="dc-header link-card-header">
-        <a href={profileUrl} {...EXTERNAL} className="dc-brand link-card-brand">
-          <DcIcon size={24} />
-          <span className="dc-title link-card-title">Discord</span>
-        </a>
+    <div className="dc-card link-card" style={tint ? { '--dc-theme': tint } : undefined}>
+      <CardHeader id="dc" label="Discord" href={profileUrl} />
 
-        {loading && !raw && <span className="dc-loading">updating…</span>}
-
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--dc-blurple-light)"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy Discord profile link"
-            href={profileUrl}
-            openTitle="Open in Discord"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
-
-      <div
-        data-card="dc"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardBody id="dc" collapsed={collapsed}>
+        <div className="dc-banner" />
         <div className="dc-profile">
           <div className="dc-avatar-wrap">
             {avatarUrl ? (
-              // Discord sits right below the Email card, so this avatar is usually
-              // above the fold. Its URL only exists once /links responds, so it
-              // can't be preloaded — the priority hint is what's left.
               <img
                 className="dc-avatar"
                 src={avatarUrl}
                 alt={displayName || handle || 'Discord'}
-                width={64}
-                height={64}
+                width={80}
+                height={80}
                 decoding="async"
                 fetchPriority="high"
               />
             ) : (
               <div className="dc-avatar dc-avatar-fallback">
-                <DcIcon size={27} color="white" />
+                <DcIcon size={34} color="white" />
               </div>
+            )}
+            {decoration && (
+              <img className="dc-decoration" src={decoration} alt="" width={96} height={96} />
             )}
             <span
               className={`dc-status dc-status-${status}`}
@@ -236,41 +274,34 @@ export function DiscordCard({ userId, apiEndpoint }) {
               aria-label={STATUS_LABEL[status] || 'Presence unavailable'}
             />
           </div>
-
-          <div className="dc-profile-copy">
-            <span className="dc-profile-label">
-              {STATUS_LABEL[status] || (loading ? 'Connecting…' : 'Presence unavailable')}
-            </span>
-            <div className={`dc-display-name${displayName ? '' : ' dc-empty'}`}>
-              {displayName || '—'}
-            </div>
-            {handle && <div className="dc-handle">@{handle}</div>}
-            {customStatus?.state && (
-              <div className="dc-custom-status">
-                {customStatus.emoji?.name && (
+          {customStatus?.state && (
+            <div className="dc-custom-status">
+              <span className="dc-custom-text">
+                {customStatus.emoji?.name && !customStatus.emoji.id && (
                   <span className="dc-custom-emoji">{customStatus.emoji.name}</span>
                 )}
                 {customStatus.state}
-              </div>
-            )}
+              </span>
+            </div>
+          )}
+          <div className={`dc-display-name${displayName ? '' : ' dc-empty'}`}>
+            {displayName || '—'}
           </div>
-
-          <a
-            href={profileUrl}
-            {...EXTERNAL}
-            className="dc-open-btn"
-            aria-label="View profile on Discord"
-          >
-            <DcIcon size={13} color="currentColor" />
-            <span>View profile</span>
-          </a>
+          <div className="dc-handle">
+            {handle && <Username name={handle} />}
+            <span className="dc-presence">
+              {STATUS_LABEL[status] || (loading ? 'connecting…' : 'presence unavailable')}
+              {device && ` on ${device}`}
+            </span>
+          </div>
         </div>
 
+        {liveActivities.length === 0 && raw && (
+          <p className="dc-idle">Nothing going on right now.</p>
+        )}
         {liveActivities.length > 0 && (
           <section className="dc-activities" aria-label="Current activity">
-            <div className="dc-activities-heading">Current activity</div>
             {liveActivities.map((activity, index) => {
-              const timing = activityTiming(activity, now);
               const imageSrc = activityImageSrc(activity);
               const isSpotify = activity.type === 2 && activity.name === 'Spotify';
               const title =
@@ -344,27 +375,7 @@ export function DiscordCard({ userId, apiEndpoint }) {
                       {activity.type !== 0 && activity.details && activity.name && !isSpotify && (
                         <div className="dc-activity-source">{activity.name}</div>
                       )}
-                      {timing?.total ? (
-                        <div className="dc-activity-timing">
-                          <span>{timing.elapsed}</span>
-                          <span
-                            className="dc-activity-progress"
-                            role="progressbar"
-                            aria-label={`${title} progress`}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.round(timing.progress * 100)}
-                          >
-                            <span style={{ width: `${timing.progress * 100}%` }} />
-                          </span>
-                          <span>{timing.total}</span>
-                        </div>
-                      ) : timing?.elapsed ? (
-                        <div className="dc-activity-game-time">
-                          <ActivityIcon />
-                          <span>{timing.elapsed}</span>
-                        </div>
-                      ) : null}
+                      <ActivityTime timestamps={activity.timestamps} title={title} />
                     </div>
                   </div>
                 </article>
@@ -372,7 +383,23 @@ export function DiscordCard({ userId, apiEndpoint }) {
             })}
           </section>
         )}
-      </div>
+
+        <dl className="dc-since">
+          <dt>Member since</dt>
+          <dd>{memberSince(userId)}</dd>
+        </dl>
+
+        <div className="dc-foot">
+          <a
+            href={profileUrl}
+            {...EXTERNAL}
+            className="dc-open-btn"
+            aria-label="View profile on Discord"
+          >
+            View profile
+          </a>
+        </div>
+      </CardBody>
     </div>
   );
-}
+});

@@ -4,6 +4,7 @@ import { withCache } from '../lib/cache.js';
 import { DISCORD_TTL, MEDIA_TTL, PROFILE_TTL } from '../lib/ttl.js';
 import { lanyardData } from '../lib/schemas.js';
 import { fetchMedia } from '../media/handler.js';
+import { decorationUrl } from '@portfolio/shared/discord';
 
 async function lanyard(services: Services) {
   const response = await fetchWithTimeout(
@@ -12,6 +13,11 @@ async function lanyard(services: Services) {
   );
   return readJSON(response, lanyardData);
 }
+
+const avatarUrl = ({ id, avatar }: { id: string; avatar: string | null }) =>
+  avatar
+    ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.${avatar.startsWith('a_') ? 'gif' : 'webp'}?size=128`
+    : `https://cdn.discordapp.com/embed/avatars/${(BigInt(id) >> 22n) % 6n}.png`;
 
 export async function handle(request: Request, services: Services) {
   const { pathname } = new URL(request.url);
@@ -23,12 +29,7 @@ export async function handle(request: Request, services: Services) {
       const { success, data } = await lanyard(services);
       if (!success || !data) return json({ error: 'discord_unavailable' }, 502);
 
-      const user = data.discord_user;
-      const cdnUrl = user.avatar
-        ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith('a_') ? 'gif' : 'webp'}?size=128`
-        : `https://cdn.discordapp.com/embed/avatars/${(BigInt(user.id) >> 22n) % 6n}.png`;
-
-      const image = await fetchMedia(services, 'discord', cdnUrl);
+      const image = await fetchMedia(services, 'discord', avatarUrl(data.discord_user));
       if (image.ok) {
         image.headers.set(
           'Cache-Control',
@@ -52,12 +53,15 @@ export async function handle(request: Request, services: Services) {
 
     const user = data.discord_user;
 
+    // Addressed by its own hash rather than as /discord/avatar, so a new picture
+    // shows at once instead of when a browser's copy of the old one runs out.
     return json(
       {
         username: user.username,
         displayName: user.global_name ?? user.username,
         id: user.id,
-        avatar: '/discord/avatar',
+        avatar: avatarUrl(user),
+        decoration: decorationUrl(user.avatar_decoration_data?.asset),
         status: data.discord_status,
         activities: data.activities,
       },

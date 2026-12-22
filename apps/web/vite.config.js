@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { cpSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { buildBlogIndex } from './scripts/blog-index.mjs';
+import { postMarkdown } from './scripts/post-markdown.mjs';
 import { renderPost } from './scripts/render-post.mjs';
 import './scripts/build-info.mjs';
 
@@ -17,6 +18,7 @@ const SEARCH_PATH = 'blogs/search.json';
 // One rendered post per file: what the blog fetches when a post is opened from
 // another page (a post's own page already carries its HTML).
 const POST_PATH = /^blogs\/posts\/([a-z0-9][a-z0-9-]*)\.json$/;
+const MARKDOWN_PATH = /^blog\/([a-z0-9][a-z0-9-]*)\.md$/;
 const postFile = (post) => JSON.stringify({ html: renderPost(post.body) });
 const TYPES = {
   '.json': 'application/json',
@@ -49,6 +51,17 @@ function contentPlugin() {
           pathname = decodeURIComponent((req.url || '').split('?')[0]);
         } catch {
           return next();
+        }
+        // The Markdown copy of a post, which the build writes as a file.
+        const copy = pathname.startsWith(server.config.base)
+          ? MARKDOWN_PATH.exec(pathname.slice(server.config.base.length))?.[1]
+          : null;
+        if (copy) {
+          const post = JSON.parse(buildBlogIndex(blogsDir).json).find((p) => p.slug === copy);
+          if (!post) return next();
+          res.setHeader('Content-Type', TYPES['.md']);
+          res.end(postMarkdown(post));
+          return;
         }
         if (!pathname.startsWith(prefix)) return next();
         const path = pathname.slice(prefix.length);

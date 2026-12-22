@@ -18,8 +18,8 @@
     "apiEndpoint": "https://hgh.dev/api/github"
   },
   "gitlab": {
-    "username": "ham_bn",
-    "url": "https://gitlab.com/ham_bn",
+    "username": "hambn",
+    "url": "https://gitlab.com/hambn",
     "apiEndpoint": "https://hgh.dev/api/gitlab"
   },
   "steam": {

@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { currentRoute, feedHref, followRoute, routeHref } from '../../lib/router.js';
 import Icon from '../../components/Icon.jsx';
+import Marked from '../../components/Marked.jsx';
 import SearchField from '../../components/SearchField.jsx';
 import { useDismiss } from '../../hooks/useDismiss.js';
 import { useFlip } from '../../hooks/useFlip.js';
@@ -21,25 +22,6 @@ function inOrder(posts, order) {
   return posts;
 }
 
-/** Highlight case-insensitive occurrences of `needle` inside `text`. */
-function highlight(text, needle) {
-  const q = needle.trim();
-  if (!q || !text) return text;
-  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = String(text).split(new RegExp(`(${escaped})`, 'gi'));
-  return parts.length === 1
-    ? text
-    : parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <mark key={i} className="blog-mark">
-            {part}
-          </mark>
-        ) : (
-          part
-        ),
-      );
-}
-
 const FilterIcon = () => (
   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
     <path
@@ -51,7 +33,20 @@ const FilterIcon = () => (
   </svg>
 );
 
-function PostRow({ post, query }) {
+/** The words around a match that only the post's text has, so the row says why it is listed. */
+function excerpt(post, query, body) {
+  const q = query.trim().toLowerCase();
+  if (!q || !body) return null;
+  const shown = [post.title, post.description, ...post.tags].join(' ').toLowerCase();
+  const at = shown.includes(q) ? -1 : body.indexOf(q);
+  if (at < 0) return null;
+  const from = Math.max(0, at - 36);
+  const to = at + q.length + 48;
+  return `${from ? '…' : ''}${body.slice(from, to).trim()}${to < body.length ? '…' : ''}`;
+}
+
+function PostRow({ post, query, body }) {
+  const found = excerpt(post, query, body);
   return (
     <article className="post-row">
       <a
@@ -59,16 +54,25 @@ function PostRow({ post, query }) {
         onClick={followRoute(`blog/${post.slug}`)}
         className="post-row-link"
       >
-        <span className="post-row-head">
-          <span className="post-row-title">{highlight(post.title, query)}</span>
-          <span className="post-row-date">
-            <time dateTime={post.date || undefined}>{fmtShort(post.date)}</time>
-            <span className="post-row-read">{post.minutes} min</span>
-          </span>
+        <span className="post-row-date">
+          <time dateTime={post.date || undefined}>{fmtShort(post.date)}</time>
+          <span className="post-row-read">{post.minutes} min read</span>
         </span>
-        {post.description && (
-          <span className="post-row-desc">{highlight(post.description, query)}</span>
-        )}
+        <span className="post-row-body">
+          <span className="post-row-title">
+            <Marked text={post.title} words={query} />
+          </span>
+          {post.description && (
+            <span className="post-row-desc">
+              <Marked text={post.description} words={query} />
+            </span>
+          )}
+          {found && (
+            <span className="post-row-found">
+              <Marked text={found} words={query} />
+            </span>
+          )}
+        </span>
       </a>
       {post.tags.length > 0 && (
         <div className="post-tags">
@@ -236,10 +240,16 @@ export default function PostList({ posts }) {
           <h1 className="page-title">blog</h1>
           <p className="page-sub">notes on infra, tooling, and things i figure out</p>
         </div>
-        <a className="blog-feed" href={feedHref()} title="follow the blog in a feed reader">
-          rss
-          <Icon name="arrow-up-right" className="icon-nudge is-out" />
-        </a>
+        <div className="blog-facts">
+          <span role="status">
+            {filtered.length < posts.length && `${filtered.length} of `}
+            {posts.length} {posts.length === 1 ? 'post' : 'posts'}
+          </span>
+          <a className="blog-feed" href={feedHref()} title="follow the blog in a feed reader">
+            rss
+            <Icon name="arrow-up-right" className="icon-nudge is-out" />
+          </a>
+        </div>
       </header>
 
       <div className="blog-toolbar">
@@ -319,18 +329,24 @@ export default function PostList({ posts }) {
         </div>
       )}
 
-      <p className="blog-count">
-        {filtered.length} {filtered.length === 1 ? 'post' : 'posts'}
-        {order !== ORDERS[0] && `, ${order} first`}
-        {totalPages > 1 ? ` · page ${page} of ${totalPages}` : ''}
-      </p>
-
       {pagePosts.length === 0 ? (
-        <p className="blog-empty">no posts match.</p>
+        <p className="blog-empty">
+          no posts match.{' '}
+          <button
+            type="button"
+            className="blog-filter-clear"
+            onClick={() => {
+              setQuery('');
+              reset();
+            }}
+          >
+            show all
+          </button>
+        </p>
       ) : (
         <div ref={listRef}>
           {pagePosts.map((post) => (
-            <PostRow key={post.slug} post={post} query={query} />
+            <PostRow key={post.slug} post={post} query={query} body={bodies?.[post.slug]} />
           ))}
         </div>
       )}

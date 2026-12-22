@@ -343,6 +343,7 @@ export default function PostView({ post, older, newer }) {
 
       <header className="post-header">
         <h1 className="post-title">{post.title}</h1>
+        {post.description && <p className="post-lede">{post.description}</p>}
         <div className="post-facts">
           <time dateTime={post.date || undefined}>{fmtDate(post.date)}</time>
           {post.updated && (
@@ -398,6 +399,10 @@ export default function PostView({ post, older, newer }) {
             <Icon name="arrow-up-right" className="icon-nudge is-out" />
           </a>
         )}
+        <a className="post-share" href={`${routeHref('blog')}${post.slug}.md`}>
+          <Icon name="file" />
+          markdown
+        </a>
         <button type="button" className="post-share" onClick={copyPostLink}>
           <Icon name={linkCopied ? 'check' : 'link'} />
           {linkCopied ? 'link copied' : 'copy link'}

@@ -2,17 +2,19 @@
 // activity come from this site's API; without it, or when the API is down, the
 // visitor's browser asks gitlab.com for the profile itself. GitLab's calendar
 // cannot be read cross-origin, so the activity graph needs the API and is
-// simply left out without it.
+// simply left out without it. The repositories come from the feed the projects
+// page uses.
 import { apiUrl, cardImage } from '../../../lib/api.js';
 import './GitLabCard.css';
 import React, { useMemo } from 'react';
 import { GITLAB_ORIGIN, gitlabPaths } from '@portfolio/shared/gitlab';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
-import { useCopy } from '../../../hooks/useCopy.js';
 import { useCardSource } from '../../../hooks/useCardSource.js';
+import { useSiteCard } from '../../../lib/siteFeed.js';
 import { useCardFeed } from '../LinksFeed.jsx';
 import { ContribGraph, useContributions } from '../../../components/card/ContribGraph.jsx';
-import { HeaderButtons } from '../../../components/card/HeaderButtons.jsx';
+import { CardBody, CardHeader } from '../CardFrame.jsx';
+import { collapsedKey } from '../cardJump.js';
 import LazyImage from '../../../components/LazyImage.jsx';
 import { BRAND_ICON } from '../brandIcons.js';
 import { EXTERNAL } from '../../../lib/external.js';
@@ -32,13 +34,18 @@ const Mark = ({ size, className }) => (
   </svg>
 );
 
+const MONTH = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const updated = (repo) => {
+  const date = new Date(repo.pushedAt);
+  return Number.isNaN(date.getTime()) ? 'repository' : `updated ${MONTH.format(date)}`;
+};
+
 // Both sources answer with GitLab's own user list (empty when the profile is private).
 const hasUser = (list) => Array.isArray(list) && (list.length === 0 || Boolean(list[0]?.username));
 
 export const GitLabCard = React.memo(function GitLabCard({ username, url, api = false }) {
-  const [collapsed, toggleCollapse] = useCollapsed('gl_card_collapsed');
+  const [collapsed] = useCollapsed(collapsedKey('gl'));
   const href = url || `${GITLAB_ORIGIN}/${username}`;
-  const [copied, copyLink] = useCopy(href);
   const direct = useMemo(
     () =>
       username
@@ -52,7 +59,7 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
         : null,
     [username],
   );
-  const { data, origin, loading } = useCardSource({
+  const { data, origin } = useCardSource({
     api: api && username ? apiUrl(`/gitlab?username=${encodeURIComponent(username)}`) : null,
     seed: useCardFeed('gitlab'),
     direct,
@@ -62,34 +69,16 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
   });
   const profile = data?.[0] || null;
   const activity = useContributions({ host: 'gitlab', username, api, enabled: !collapsed });
+  const projects = useSiteCard('projects');
+  const repos = (projects.data?.sections || [])
+    .filter((section) => section.host === 'gitlab')
+    .flatMap((section) => section.repos)
+    .slice(0, 4);
 
   return (
     <div className="gl-card link-card">
-      <div className={`gl-head link-card-header${collapsed ? ' is-collapsed' : ''}`}>
-        <a href={href} {...EXTERNAL} className="link-card-brand">
-          <Mark size={24} className="gl-mark" />
-          <span className="gl-wordmark link-card-title">GitLab</span>
-        </a>
-        {loading && !profile && <span className="gl-loading">loading…</span>}
-        <div className="link-card-spacer" />
-        <div className="link-card-actions">
-          <HeaderButtons
-            accent="var(--gl-accent)"
-            copied={copied}
-            onCopy={copyLink}
-            copyTitle="Copy GitLab profile link"
-            href={href}
-            openTitle="Open on GitLab"
-            collapsed={collapsed}
-            onToggle={toggleCollapse}
-          />
-        </div>
-      </div>
-      <div
-        data-card="gl"
-        className={`sc-body ${collapsed ? 'closed' : 'open'}`}
-        inert={collapsed ? '' : undefined}
-      >
+      <CardHeader id="gl" label="GitLab" href={href} />
+      <CardBody id="gl" collapsed={collapsed}>
         <div className="gl-profile">
           {profile?.avatar_url ? (
             <a
@@ -112,7 +101,6 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
             </span>
           )}
           <div className="gl-ident">
-            <span className="gl-profile-label">Public profile</span>
             <a
               href={href}
               {...EXTERNAL}
@@ -128,12 +116,25 @@ export const GitLabCard = React.memo(function GitLabCard({ username, url, api = 
             <span>Profile</span>
           </a>
         </div>
-        <ContribGraph
-          data={activity.data}
-          loading={activity.loading}
-          pending={api && !activity.failed}
-        />
-      </div>
+        {repos.length > 0 && (
+          <ul className="gl-repos">
+            {repos.map((repo) => (
+              <li key={repo.id}>
+                <a className="gl-repo" href={repo.repo} {...EXTERNAL}>
+                  <span className="gl-repo-tile" aria-hidden="true">
+                    {repo.name[0].toUpperCase()}
+                  </span>
+                  <span className="gl-repo-copy">
+                    <span className="gl-repo-name">{repo.name}</span>
+                    <span className="gl-repo-meta">{updated(repo)}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ContribGraph data={activity.data} loading={activity.loading} />
+      </CardBody>
     </div>
   );
 });

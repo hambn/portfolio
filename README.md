@@ -191,7 +191,8 @@ serve profile snapshots for up to seven days after a failed refresh. Run `npm ru
 and failure regression checks.
 
 The card's wallpaper asset comes from
-[Telegram's public profile background](https://telegram.org/img/tgme/pattern.svg?1).
+[Telegram's public profile background](https://telegram.org/img/tgme/pattern.svg?1),
+the middle 420×540 of a 420px-wide tile drawn at twice that size.
 
 Full reference + Spotify re-auth flow: [`.agents/api.md`](.agents/api.md).
 

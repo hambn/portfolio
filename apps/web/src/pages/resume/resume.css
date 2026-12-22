@@ -63,14 +63,12 @@
   height: 1px;
   background: currentColor;
 }
-.resume-skills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .resume-skills li {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  display: flex;
+  gap: 1.5em;
+}
+.resume-skills-area {
+  flex: 0 0 11ch;
 }
 
 @media screen {
@@ -131,7 +129,8 @@
   /* The label keeps a column of its own and follows its entries down. */
   .resume-section {
     display: grid;
-    grid-template-columns: 136px minmax(0, 1fr);
+    grid-template-columns: 142px minmax(0, 1fr);
+    column-gap: 18px;
     padding: 24px 0;
     border-top: 1px solid var(--border);
   }
@@ -182,9 +181,15 @@
     background: var(--foreground-subtle);
   }
   .resume-skills li {
-    padding: 2px 9px;
     color: var(--foreground-muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+  .resume-skills li + li {
+    margin-top: 6px;
+  }
+  .resume-skills-area {
+    color: var(--foreground-subtle);
   }
 }
 @media screen and (hover: hover) {
@@ -295,7 +300,7 @@
     background: #000 !important;
   }
   .resume-skills li {
-    padding: 2px 8px;
+    line-height: 1.6;
   }
   @page {
     margin: 0;

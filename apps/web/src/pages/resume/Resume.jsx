@@ -4,6 +4,7 @@ import React from 'react';
 import { useContent } from '../../hooks/useContent.js';
 import ErrorState from '../../components/ErrorState.jsx';
 import Icon from '../../components/Icon.jsx';
+import { skillGroups } from '../../lib/skills.js';
 import { EXTERNAL } from '../../lib/external.js';
 
 function ResumeEntry({
@@ -30,8 +31,8 @@ function ResumeEntry({
 
       <div className="resume-entry-meta">
         <span className="resume-entry-org">{company || school}</span>
-        {location && <span>{location}</span>}
         {employment && <span>{employment}</span>}
+        {location && <span>{location}</span>}
       </div>
 
       {description &&
@@ -69,7 +70,7 @@ export default function Resume() {
 
   const experience = resume?.items?.filter((i) => i.type === 'work') || [];
   const education = resume?.items?.filter((i) => i.type === 'education') || [];
-  const skills = resume?.skills || [];
+  const skills = skillGroups(resume?.skills);
 
   const contactItems = [
     links?.email && {
@@ -135,8 +136,11 @@ export default function Resume() {
       {skills.length > 0 && (
         <ResumeSection label="skills">
           <ul className="resume-skills">
-            {skills.map((skill) => (
-              <li key={skill}>{skill}</li>
+            {skills.map(({ label, items }) => (
+              <li key={label}>
+                <span className="resume-skills-area">{label}</span>
+                {items.join(', ')}
+              </li>
             ))}
           </ul>
         </ResumeSection>
