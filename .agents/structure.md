@@ -193,7 +193,9 @@ src/
 │     ├─ cardJump.js    scroll to a card and open it; fold or open them all
 │     ├─ JumpBar.jsx    every service at a glance; jumps to a card or folds it
 │     │                 (joins the nav through useNavDock; the strip of logos
-│     │                 it closes to is the same elements, moved by transform)
+│     │                 it closes to is the same elements, moved by transform;
+│     │                 on the way up a liquid neck reaches for the nav, run
+│     │                 by a scroll-driven animation in link-cards.css, no JS)
 │     ├─ LinksFeed.jsx  asks lib/siteFeed.js for the cards not already fresh;
 │     │                 seeds every card (useCardFeed) so it needs no request
 │     ├─ link-cards.css  shared card header geometry for every provider card

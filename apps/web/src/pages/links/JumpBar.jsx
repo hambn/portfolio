@@ -138,6 +138,8 @@ export default function JumpBar({ cards }) {
       {/* The sheet's surface, in two halves that close in on the strip. */}
       <span className="links-jump-half is-left dock-left" aria-hidden="true" />
       <span className="links-jump-half is-right dock-right" aria-hidden="true" />
+      {/* The drop that reaches up to the nav as the sheet comes close to it. */}
+      <span className="links-jump-neck" aria-hidden="true" />
       <span
         className="links-jump-pill"
         aria-hidden="true"

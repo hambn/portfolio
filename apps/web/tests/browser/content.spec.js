@@ -268,7 +268,7 @@ test('the contact form waits out a new token and retries a refused one', async (
   });
   await page.goto('/links/');
   await page.getByPlaceholder('your@email.com').fill('visitor@example.com');
-  await page.getByLabel('Message').fill('A message that is long enough.');
+  await page.getByLabel('Message', { exact: true }).fill('A message that is long enough.');
   await page.locator('.em-card button[type="submit"]').click();
   await expect(page.locator('.em-card').getByRole('status')).toContainText('Sent', {
     timeout: 15000,
@@ -289,7 +289,7 @@ test('the contact form says so when the address is not one', async ({ page }) =>
   const card = page.locator('.em-card');
   const from = page.getByPlaceholder('your@email.com');
   await from.fill('hello');
-  await page.getByLabel('Message').fill('A message that is long enough.');
+  await page.getByLabel('Message', { exact: true }).fill('A message that is long enough.');
   await expect(card.getByRole('alert')).toContainText('not a full email address');
   await card.locator('button[type="submit"]').click();
   await expect(from).toBeFocused();
@@ -297,14 +297,14 @@ test('the contact form says so when the address is not one', async ({ page }) =>
   expect(posts).toEqual([]);
 
   // Every wrong field is named at once, each error next to its own field.
-  await page.getByLabel('Message').fill('hi');
+  await page.getByLabel('Message', { exact: true }).fill('hi');
   await card.locator('button[type="submit"]').click();
   await expect(card.getByRole('alert')).toHaveCount(2);
-  await expect(page.getByLabel('Message')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Message', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   expect(posts).toEqual([]);
 
   await from.fill('hello@example.com');
-  await page.getByLabel('Message').fill('A message that is long enough.');
+  await page.getByLabel('Message', { exact: true }).fill('A message that is long enough.');
   await expect(card.getByRole('alert')).toHaveCount(0);
 });
 
@@ -610,6 +610,8 @@ test.describe('mobile site feed', () => {
     await expect(page.getByText('Warm Telegram', { exact: true })).toBeVisible();
     await expect(page.getByText('Warm LinkedIn', { exact: true })).toBeVisible();
     await expect(page.getByText('Warm Spotify', { exact: true })).toBeVisible();
+    // Playback is only asked for while the card is on screen.
+    await page.locator('#card-sp').scrollIntoViewIfNeeded();
     await expect
       .poll(() =>
         requests.some(
