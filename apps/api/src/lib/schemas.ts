@@ -67,10 +67,6 @@ export const lanyardData = z.object({
         username: z.string(),
         global_name: z.string().nullable().optional(),
         avatar: z.string().nullable(),
-        avatar_decoration_data: z
-          .object({ asset: z.string().regex(/^\w+$/) })
-          .nullish()
-          .catch(null),
       }),
       discord_status: z.string(),
       activities: z.array(z.looseObject({})),

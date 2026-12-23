@@ -195,7 +195,6 @@ test('Steam and Discord payloads retain their fields and serve local artwork', a
               id: '123',
               username: 'test',
               avatar: null,
-              avatar_decoration_data: { asset: 'a_1f' },
             },
             discord_status: 'online',
             activities: [],
@@ -226,7 +225,7 @@ test('Steam and Discord payloads retain their fields and serve local artwork', a
   const discord = await (await handleRequest(request('/api/discord'), services)).json();
   assert.equal(discord.status, 'online');
   assert.match(discord.avatar, /^\/api\/media\/discord\//);
-  assert.match(discord.decoration, /^\/api\/media\/discord\//);
+  assert.equal(discord.decoration, undefined);
 });
 
 test('Steam falls back to store appdetails header when CDN artwork returns 404', async () => {

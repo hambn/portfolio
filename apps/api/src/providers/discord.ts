@@ -4,7 +4,6 @@ import { withCache } from '../lib/cache.js';
 import { DISCORD_TTL, MEDIA_TTL, PROFILE_TTL } from '../lib/ttl.js';
 import { lanyardData } from '../lib/schemas.js';
 import { fetchMedia } from '../media/handler.js';
-import { decorationUrl } from '@portfolio/shared/discord';
 
 async function lanyard(services: Services) {
   const response = await fetchWithTimeout(
@@ -61,7 +60,6 @@ export async function handle(request: Request, services: Services) {
         displayName: user.global_name ?? user.username,
         id: user.id,
         avatar: avatarUrl(user),
-        decoration: decorationUrl(user.avatar_decoration_data?.asset),
         status: data.discord_status,
         activities: data.activities,
       },

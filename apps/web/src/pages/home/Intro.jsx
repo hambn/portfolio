@@ -1,12 +1,9 @@
 import React from 'react';
 import { avatarImage } from '../../lib/api.js';
 import { followRoute, routeHref } from '../../lib/router.js';
-import { useSiteCard } from '../../lib/siteFeed.js';
 import Icon from '../../components/Icon.jsx';
 
 const AVATAR_SIZE = 72;
-const ACTIVE_PRESENCE = new Set(['online', 'idle', 'dnd']);
-const STATUS_LABEL = { online: 'online', idle: 'idle', dnd: 'do not disturb' };
 
 const ROUTES = [
   { route: 'projects', label: 'projects', className: 'btn btn-default btn-md' },
@@ -25,16 +22,6 @@ function introAvatar(profile) {
 export default function Intro({ profile }) {
   // falls back to the one-line bio used for meta/cards
   const paragraphs = profile?.intro?.length ? profile.intro : [profile?.bio].filter(Boolean);
-  const discord = useSiteCard('discord');
-  const data = discord.status === 'ready' ? discord.data : null;
-  const status = data?.status || data?.discord_status;
-  const activity = Array.isArray(data?.activities)
-    ? data.activities.find((a) => a?.type === 0 || a?.type === 2)?.name
-    : null;
-  const livePresence = ACTIVE_PRESENCE.has(status) ? status : null;
-  const presenceTitle = livePresence
-    ? `${STATUS_LABEL[livePresence]}${activity ? ` — ${activity}` : ' on discord'}`
-    : '';
 
   return (
     <React.Fragment>
@@ -51,15 +38,6 @@ export default function Intro({ profile }) {
             fetchPriority="high"
             className="home-avatar"
           />
-          {livePresence && (
-            <a
-              href={routeHref('links?card=discord')}
-              onClick={followRoute('links?card=discord')}
-              className={`home-presence is-${livePresence}`}
-              title={presenceTitle}
-              aria-label={presenceTitle}
-            />
-          )}
         </div>
         <div>
           <h1 className="home-name">{profile?.name || ''}</h1>

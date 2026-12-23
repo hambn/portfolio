@@ -8,7 +8,7 @@ export const routes = [
   {
     page: 'home',
     path: '',
-    title: ({ profile }) => [profile.name, profile.title].filter(Boolean).join(' — '),
+    title: ({ profile }) => profile.name,
     description: (ctx) => ctx.profile.bio,
   },
   {

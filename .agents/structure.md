@@ -74,8 +74,7 @@ API on a single Cloudflare Worker (Workers Static Assets) at `https://hgh.dev`
 │                          API and the direct-to-GitHub card share),
                           `@portfolio/shared/gitlab` (GitLab paths and the
                           activity calendar), `@portfolio/shared/projects`
-                          (content model and the git hosts' repo mappers),
-                          `@portfolio/shared/discord` (avatar decoration URL) and
+                          (content model and the git hosts' repo mappers) and
 │                          `@portfolio/shared/media` (media.ts: the
 │                          media source allowlist and asset URL encoding)
 │

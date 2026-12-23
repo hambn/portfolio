@@ -261,29 +261,6 @@
   background: var(--border);
   flex-shrink: 0;
 }
-/* Live Discord presence dot tucked on the avatar's corner (only rendered when online/idle/dnd). */
-.home-presence {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  border: 2.5px solid var(--background);
-  background: var(--success);
-  transition: transform var(--transition-base);
-}
-.home-presence.is-idle {
-  background: var(--warning);
-}
-.home-presence.is-dnd {
-  background: var(--destructive);
-}
-@media (hover: hover) {
-  .home-presence:hover {
-    transform: scale(1.15);
-  }
-}
 /* Section label, written the way the command is typed: lowercase, at the
    size of the text around it. Also the <h2> in the timeline header. */
 .section-label {
