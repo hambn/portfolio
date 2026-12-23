@@ -198,9 +198,11 @@
  * A sheet of services under the page title. The moment its top edge reaches the
  * nav it stops there and folds into a strip of logos hanging from the nav; when
  * the page comes back down it unfolds into the space it left. It is always one
- * or the other: nothing is ever cut off by the nav's edge. The fold is one short
+ * or the other: nothing is ever cut off by the nav's edge. The fold is one
  * transition of transforms and opacity, which the compositor runs by itself, so
- * it stays smooth while a phone is busy with the cards below. The bar keeps the
+ * it stays smooth while a phone is busy with the cards below. It moves on a
+ * spring (--fold): it sets off from rest rather than at full speed, so nothing
+ * leaps on the first frame, and it settles with the slightest give. The bar keeps the
  * sheet's height throughout, so nothing under it ever moves.
  *
  * JumpBar.jsx sets --count, --rows, --cols and each entry's place; the rest is
@@ -215,7 +217,47 @@
   --slot: 38px;
   --strip-h: 40px;
   --sheet-h: calc(2 * var(--pad) + var(--rows) * var(--item-h) + (var(--rows) - 1) * var(--gap));
-  --gather: 300ms var(--ease-spring);
+  /* a damped spring (damping 0.8), sampled; it overshoots by 1.5% */
+  --fold: linear(
+    0,
+    0.027,
+    0.096,
+    0.188,
+    0.292,
+    0.398,
+    0.5,
+    0.594,
+    0.678,
+    0.751,
+    0.812,
+    0.863,
+    0.904,
+    0.937,
+    0.962,
+    0.98,
+    0.994,
+    1.003,
+    1.009,
+    1.013,
+    1.015,
+    1.015,
+    1.015,
+    1.014,
+    1.012,
+    1.011,
+    1.009,
+    1.007,
+    1.006,
+    1.005,
+    1.004,
+    1.003,
+    1.002,
+    1.001,
+    1.001,
+    1.001,
+    1
+  );
+  --gather: 600ms var(--fold);
   position: sticky;
   top: var(--nav-h);
   /* between the nav's edge and its surface */
@@ -229,9 +271,9 @@
   padding: var(--pad);
   pointer-events: none;
 }
-/* The names go first, and only then does anything move. */
+/* The names start to go first, and are gone before they could cross anything. */
 .links-jump[data-docked] {
-  --gather: 300ms var(--ease-spring) 50ms;
+  --gather: 600ms var(--fold) 40ms;
 }
 /* The sheet's surface, in halves. A half moves across and its panel moves up,
    under the nav, so the corners from nav-dock.css can stay at the nav's edge. */
@@ -414,8 +456,11 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  /* back once its entry is home again */
-  transition: opacity 160ms var(--ease-default) 180ms;
+  transform-origin: 0 50%;
+  /* back once its entry is nearly home again, unfurling from the logo */
+  transition:
+    opacity 220ms var(--ease-default) 240ms,
+    transform 420ms var(--fold) 240ms;
 }
 .links-jump-label {
   font-size: 13.5px;
@@ -494,7 +539,10 @@
 }
 .links-jump[data-docked] .links-jump-copy {
   opacity: 0;
-  transition: opacity 50ms linear;
+  transform: scale(0.85);
+  transition:
+    opacity 110ms var(--ease-default),
+    transform 110ms var(--ease-default);
 }
 .links-jump[data-docked] .links-jump-logo > :is(.links-note-dot, .links-note-bars) {
   opacity: 1;
@@ -518,7 +566,7 @@
   opacity: 1;
   transition:
     transform var(--gather),
-    opacity 200ms var(--ease-default) 160ms;
+    opacity 220ms var(--ease-default) 260ms;
 }
 
 /* ── Cards ── */
@@ -820,6 +868,7 @@ html[data-collapsed~='st'] #card-st:has(.sc-body) {
   .links-jump-copy {
     flex: none;
     max-width: 100%;
+    transform-origin: 50% 0;
   }
   .links-jump-label {
     font-size: 11.5px;
