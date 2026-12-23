@@ -611,6 +611,16 @@
   flex: 1;
   flex-direction: column;
 }
+/* Until the page is running, a card shut on a previous visit is still marked
+   open, and cards.css closes it with a height of 0. Here a flex item would not
+   go below its content, so it would load at full height and then snap shut. */
+html[data-collapsed~='dc'] #card-dc .sc-body.open,
+html[data-collapsed~='tg'] #card-tg .sc-body.open,
+html[data-collapsed~='x'] #card-x .sc-body.open,
+html[data-collapsed~='li'] #card-li .sc-body.open {
+  flex: none;
+  min-height: 0;
+}
 .links-columns:has(.sc-body.closed),
 html:is(
     [data-collapsed~='dc'],
