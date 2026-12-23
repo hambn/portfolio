@@ -5,7 +5,6 @@ import './DiscordCard.css';
 // Uses the API profile endpoint and its live presence relay, and Lanyard
 // itself when the API is not configured or cannot be reached.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { decorationUrl } from '@portfolio/shared/discord';
 import { useCollapsed } from '../../../hooks/useCollapsed.js';
 import { useCardSource } from '../../../hooks/useCardSource.js';
 import { useCopy } from '../../../hooks/useCopy.js';
@@ -184,6 +183,55 @@ function ActivityArtwork({ src, alt, isGame }) {
   );
 }
 
+// Discord on a desktop can be doing several things at once. Rather than let the
+// card grow with each one, and the card beside it with it, they stand side by
+// side at the height of one: swiped on a phone, picked by the dots elsewhere.
+function Activities({ count, children }) {
+  const track = useRef(null);
+  const [current, setCurrent] = useState(0);
+  const slideAt = (index) => track.current?.children[index];
+  const onScroll = () => {
+    const el = track.current;
+    const step = slideAt(1) ? slideAt(1).offsetLeft - slideAt(0).offsetLeft : 0;
+    if (step) setCurrent(Math.round(el.scrollLeft / step));
+  };
+  const show = (index) => {
+    const el = track.current;
+    const slide = slideAt(index);
+    if (!el || !slide) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: slide.offsetLeft, behavior: still ? 'auto' : 'smooth' });
+  };
+  const shown = Math.min(current, count - 1);
+  return (
+    <section className="dc-activities" aria-label="Current activity">
+      <div
+        className="dc-activity-track"
+        ref={track}
+        onScroll={count > 1 ? onScroll : undefined}
+        tabIndex={count > 1 ? 0 : undefined}
+        aria-roledescription={count > 1 ? 'carousel' : undefined}
+      >
+        {children}
+      </div>
+      {count > 1 && (
+        <div className="dc-activity-dots">
+          {Array.from({ length: count }, (_, index) => (
+            <button
+              key={index}
+              type="button"
+              className="dc-activity-dot"
+              aria-label={`Activity ${index + 1} of ${count}`}
+              aria-current={index === shown || undefined}
+              onClick={() => show(index)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // Lanyard's own REST answer, for when the API is not configured or is down.
 // It arrives in the same shape as a socket frame, which the card already reads.
 const lanyardDirect = (userId) => async (signal) => {
@@ -232,19 +280,9 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
   const avatarUrl = mediaUrl(avatarSource);
   // What Discord does for a profile with no banner of its own.
   const tint = useArtTint(avatarUrl);
-  const decoration = mediaUrl(
-    flat ? raw.decoration : decorationUrl(user?.avatar_decoration_data?.asset),
-  );
   const activities = raw?.activities || [];
   const customStatus = activities.find((activity) => activity.type === 4);
   const liveActivities = activities.filter((activity) => activity.type !== 4);
-  // Only the socket says where they are signed in.
-  const device =
-    status !== 'offline' && raw?.active_on_discord_mobile && !raw.active_on_discord_desktop
-      ? 'mobile'
-      : raw?.active_on_discord_desktop
-        ? 'desktop'
-        : null;
   const profileUrl = `https://discord.com/users/${userId}`;
 
   return (
@@ -270,9 +308,6 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
                 <DcIcon size={34} color="white" />
               </div>
             )}
-            {decoration && (
-              <img className="dc-decoration" src={decoration} alt="" width={96} height={96} />
-            )}
             <span
               className={`dc-status dc-status-${status}`}
               role="img"
@@ -296,7 +331,6 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
             {handle && <Username name={handle} />}
             <span className="dc-presence">
               {STATUS_LABEL[status] || (loading ? 'connecting…' : 'presence unavailable')}
-              {device && ` on ${device}`}
             </span>
           </div>
         </div>
@@ -305,7 +339,7 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
           <p className="dc-idle">Nothing going on right now.</p>
         )}
         {liveActivities.length > 0 && (
-          <section className="dc-activities" aria-label="Current activity">
+          <Activities count={liveActivities.length}>
             {liveActivities.map((activity, index) => {
               const imageSrc = activityImageSrc(activity);
               const isSpotify = activity.type === 2 && activity.name === 'Spotify';
@@ -318,7 +352,15 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
                 activity.type === 2 && activity.name ? `${label} ${activity.name}` : label;
 
               return (
-                <article className="dc-activity" key={activity.id || `${activity.name}-${index}`}>
+                <article
+                  className="dc-activity"
+                  key={activity.id || `${activity.name}-${index}`}
+                  aria-label={
+                    liveActivities.length > 1
+                      ? `${index + 1} of ${liveActivities.length}`
+                      : undefined
+                  }
+                >
                   <div className="dc-activity-heading">
                     <span className="dc-activity-label">
                       {heading}
@@ -386,7 +428,7 @@ export const DiscordCard = React.memo(function DiscordCard({ userId, apiEndpoint
                 </article>
               );
             })}
-          </section>
+          </Activities>
         )}
 
         <dl className="dc-since">

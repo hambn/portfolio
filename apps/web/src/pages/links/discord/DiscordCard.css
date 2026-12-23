@@ -113,15 +113,6 @@
   background: #5865f2;
 }
 
-.dc-decoration {
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  width: 96px;
-  height: 96px;
-  pointer-events: none;
-}
-
 .dc-status {
   position: absolute;
   right: 3px;
@@ -294,18 +285,80 @@
 }
 
 .dc-activities {
+  position: relative;
   padding: 14px 16px 0;
 }
 
+/* Every activity at the width of the card, side by side, so the card is as
+   tall as one of them however many there are (DiscordCard.jsx, Activities). */
+.dc-activity-track {
+  position: relative;
+  display: grid;
+  grid-auto-columns: 100%;
+  grid-auto-flow: column;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 10px;
+}
+.dc-activity-track::-webkit-scrollbar {
+  display: none;
+}
+
 .dc-activity {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
   padding: 12px;
   border: 1px solid var(--dc-panel-edge);
   border-radius: 10px;
   background: var(--dc-panel);
 }
 
-.dc-activity + .dc-activity {
-  margin-top: 8px;
+/* Room under each for the dots. */
+.dc-activity-track:has(> :nth-child(2)) > .dc-activity {
+  padding-bottom: 22px;
+}
+
+.dc-activity-dots {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+.dc-activity-dot {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dc-activity-dot::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--dc-subtle);
+  opacity: 0.45;
+  transition:
+    width 420ms var(--ease-spring),
+    opacity 200ms var(--ease-default);
+}
+.dc-activity-dot[aria-current]::before {
+  width: 12px;
+  background: var(--dc-text);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .dc-activity-dot:hover::before {
+    opacity: 0.8;
+  }
 }
 
 .dc-activity-heading {
