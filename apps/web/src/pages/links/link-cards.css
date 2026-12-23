@@ -301,11 +301,15 @@
   pointer-events: auto;
   transition: transform var(--gather);
 }
+/* Each panel reaches a little way under the other, so the spring's give on
+   the way back out never opens a seam between them. */
 .links-jump-half.is-left::after {
+  right: -12px;
   border-right: 0;
   border-radius: 12px 0 0 12px;
 }
 .links-jump-half.is-right::before {
+  left: -12px;
   border-left: 0;
   border-radius: 0 12px 12px 0;
 }
