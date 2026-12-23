@@ -2,17 +2,36 @@
 import React from 'react';
 import { navigate } from '../../lib/router.js';
 
-const format = (d, options) => {
+// English month names, spelled the way `toLocaleDateString('en', …)` spells
+// them. ISO dates are formatted by hand: the first Intl call on a page loads
+// the browser's locale data, a one-off that costs more than the rest of the
+// blog's hydration on a slow phone, for output these few lines already match.
+const MONTHS =
+  'January February March April May June July August September October November December'.split(
+    ' ',
+  );
+
+const format = (d, short) => {
   if (!d) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
-  const date = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d);
+  if (m) {
+    const date = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (isNaN(date)) return d;
+    const month = MONTHS[date.getMonth()];
+    return `${short ? month.slice(0, 3) : month} ${date.getDate()}, ${date.getFullYear()}`;
+  }
+  const date = new Date(d);
   if (isNaN(date)) return d;
-  return date.toLocaleDateString('en', options);
+  return date.toLocaleDateString('en', {
+    year: 'numeric',
+    month: short ? 'short' : 'long',
+    day: 'numeric',
+  });
 };
 
-export const fmtDate = (d) => format(d, { year: 'numeric', month: 'long', day: 'numeric' });
+export const fmtDate = (d) => format(d, false);
 /** For the list, where the dates share a column. */
-export const fmtShort = (d) => format(d, { year: 'numeric', month: 'short', day: 'numeric' });
+export const fmtShort = (d) => format(d, true);
 
 // A tag chip that navigates to the blog list filtered by that tag.
 export const ClickableTag = ({ children, onClick }) => (

@@ -45,8 +45,24 @@ function readAsset(href) {
   }
 }
 
+/* ── route fonts ──
+ * A face declared in a route's own stylesheet is only requested once the page
+ * has been laid out, after the whole document is parsed. The faces a route
+ * sets above the fold on every visit are preloaded with the HTML (and sent as
+ * Early Hints, prerender/headers.mjs) so they land with the first paint
+ * instead of swapping in after it. Matched against the built file names. */
+const ROUTE_FONTS = {
+  // The first link cards: Email and Telegram in Roboto, Discord and Spotify in
+  // DM Sans. Both are fetched on load at phone and desktop widths alike.
+  links: [
+    /\/dm-sans-latin-wght-normal-[\w-]+\.woff2$/,
+    /\/roboto-latin-wght-normal-[\w-]+\.woff2$/,
+  ],
+};
+
 export function assetLinks(page) {
   const seen = new Set();
+  const fonts = [];
   const out = [];
   const inlined = [];
   const linked = new Set([
@@ -68,6 +84,14 @@ export function assetLinks(page) {
     linked.add(href);
     const css = readAsset(href);
     if (css !== null) inlined.push(href);
+    for (const [, url] of (css || '').matchAll(/url\(\s*['"]?([^'")]+\.woff2)['"]?\s*\)/g)) {
+      if (!linked.has(url) && (ROUTE_FONTS[page] || []).some((name) => name.test(url))) {
+        linked.add(url);
+        fonts.push(
+          `  <link rel="preload" as="font" type="font/woff2" crossorigin href="${url}" />`,
+        );
+      }
+    }
     out.push(
       css === null
         ? `  <link rel="stylesheet" crossorigin href="${href}" />`
@@ -84,8 +108,19 @@ export function assetLinks(page) {
     for (const dep of m.imports || []) visit(dep);
   }
   visit(pageEntries[page]);
-  out.push(markInlined(inlined));
+  out.push(...fonts, markInlined(inlined));
   return out.filter(Boolean).join('\n');
+}
+
+/** Early Hints for a route: the hrefs of its chunks and fonts (see above). */
+export function routeHints(page) {
+  return [
+    ...assetLinks(page).matchAll(/<link rel="(modulepreload|preload)"[^>]*href="([^"]+)"/g),
+  ].map(([, rel, href]) =>
+    rel === 'preload'
+      ? `<${href}>; rel=preload; as=font; crossorigin`
+      : `<${href}>; rel=modulepreload; crossorigin`,
+  );
 }
 
 /* ── critical CSS ──

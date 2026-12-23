@@ -1,6 +1,7 @@
 // The app's own code, loaded once for static rendering without starting an
 // HTTP server.
 import { createServer } from 'vite';
+import { preactAlias } from '../preact-alias.mjs';
 import { BASE, projects, root } from './site.mjs';
 
 const server = await createServer({
@@ -9,6 +10,7 @@ const server = await createServer({
   base: BASE || '/',
   server: { middlewareMode: true, hmr: false, ws: false },
   appType: 'custom',
+  resolve: { alias: preactAlias },
   // Only SSR runs here, so nothing needs pre-bundling. Left on, the optimizer
   // rewrites the cache a running `npm run dev` serves from, which then answers
   // 504 and shows a blank page until it is restarted.
