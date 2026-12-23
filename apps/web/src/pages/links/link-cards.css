@@ -280,6 +280,92 @@
 .links-jump[data-docked] .links-jump-half.is-right::before {
   transform: translateY(calc(var(--strip-h) - var(--sheet-h)));
 }
+/* The drop. Over the last --reach of the way up, the nav and the sheet reach for
+   each other like two beads of water: a neck forms between them, pinched in the
+   middle, its sides bowing in, and it thickens as the space closes, until the
+   sheet's top has run into the nav's edge and the fold above takes over. Going
+   back down, the neck stretches and lets go. The scroll itself drives it (a
+   view timeline), so no script runs; a browser without scroll-driven
+   animations just has the fold.
+   --near goes 0 → 1 over that distance; --space is what is left of it. The neck is
+   that space plus the nav's edge above it and the sheet's border below, which its
+   middle covers, so the two lines run into each other. Its sides are cut by an
+   ellipse each, with the border drawn around the cut. */
+@property --near {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.links-jump-neck {
+  display: none;
+}
+@supports (animation-timeline: view()) {
+  /* A sticky element's own view timeline runs over its whole sticky stretch,
+     so the timeline is the heading's, 20px (its margin) above the sheet: its
+     bottom is at the inset line when the sheet's top is at the nav's. */
+  .links-page {
+    --reach: 38px;
+    timeline-scope: --links-drop;
+  }
+  .links-head {
+    view-timeline: --links-drop block;
+    view-timeline-inset: calc(var(--nav-h) - 20px) 0px;
+  }
+  .links-jump-neck {
+    --space: calc(var(--reach) * (1 - var(--near)));
+    --h: calc(var(--space) + 1px);
+    /* the sides grow in over the first steps, so the drop does not pop up */
+    --flare: calc(var(--space) / 2 * min(1, var(--near) * 4));
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: 50%;
+    display: block;
+    /* never so wide that a side reaches the sheet's rounded corners */
+    width: min((100% - 24px) * pow(var(--near), 1.8), 100% - 24px - 2 * var(--flare));
+    height: var(--h);
+    background: var(--background-subtle);
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: links-drop linear both;
+    animation-timeline: --links-drop;
+    animation-range: exit calc(100% - var(--reach)) exit 100%;
+    transition: opacity 120ms var(--ease-default) 220ms;
+  }
+  .links-jump-neck::before,
+  .links-jump-neck::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: var(--flare);
+    height: var(--h);
+    background: radial-gradient(
+      var(--flare) calc(var(--h) / 2) at var(--x) 50%,
+      transparent calc(var(--flare) - 0.4px),
+      var(--border) calc(var(--flare) + 0.1px),
+      var(--border) calc(var(--flare) + 0.7px),
+      var(--background-subtle) calc(var(--flare) + 1.2px)
+    );
+  }
+  .links-jump-neck::before {
+    --x: 0;
+    right: 100%;
+  }
+  .links-jump-neck::after {
+    --x: 100%;
+    left: 100%;
+  }
+  /* Docked, the corners from nav-dock.css have the join; back on its way down,
+     the sheet unfolds before the neck shows again. */
+  .links-jump[data-docked] .links-jump-neck {
+    opacity: 0;
+    transition: none;
+  }
+  @keyframes links-drop {
+    to {
+      --near: 1;
+    }
+  }
+}
 .links-jump-item {
   position: relative;
   display: flex;
