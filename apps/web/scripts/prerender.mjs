@@ -100,19 +100,25 @@ function page({
     if (post) data.postHtml = { [post.slug]: renderedPosts.get(post.slug) };
   }
   let content = notFound ? '' : render(path || 'home', data);
-  // Hoist any `<link rel="preload" as="image" ...>` emitted by React SSR out
-  // of #root into the top of <head> so the LCP avatar starts in packet #1.
+  // Every image rendered with fetchPriority="high" (the home avatar, the LCP)
+  // is preloaded from the top of <head>, so it starts in packet #1. Preact's
+  // renderer, unlike React's, does not emit these links itself.
   const hoistedImages = [];
-  content = content.replace(/<link\s+rel="preload"\s+as="image"[^>]*\/?>/g, (tag) => {
-    hoistedImages.push(
-      tag.replace(/\bimageSrcSet=/g, 'imagesrcset=').replace(/\bfetchPriority=/g, 'fetchpriority='),
-    );
-    return '';
-  });
+  for (const [img] of content.matchAll(/<img\s[^>]*\bfetchPriority="high"[^>]*>/gi)) {
+    const attr = (name) => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(img)?.[1];
+    const srcset = attr('srcset');
+    const sizes = attr('sizes');
+    const source = srcset
+      ? `imagesrcset="${srcset}"${sizes ? ` imagesizes="${sizes}"` : ''}`
+      : `href="${attr('src')}"`;
+    hoistedImages.push(`<link rel="preload" as="image" ${source} fetchpriority="high"/>`);
+  }
   const serialized = JSON.stringify(data).replace(/</g, '\\u003c');
 
-  // Split route modulepreloads (early in <head>) from route inline styles.
+  // Split route modulepreloads and font preloads (early in <head>) from route
+  // inline styles.
   const routeModulePreloads = [];
+  const routeFontPreloads = [];
   const routeRest = preload
     .split('\n')
     .filter((line) => {
@@ -120,14 +126,18 @@ function page({
         routeModulePreloads.push(line.trim());
         return false;
       }
+      if (line.includes('rel="preload"')) {
+        routeFontPreloads.push(line.trim());
+        return false;
+      }
       return Boolean(line);
     })
     .join('\n');
   const earlyHints = [...hoistedImages, ...routeModulePreloads];
 
-  // No image preload here on purpose: React already emits one for the home
-  // avatar because it renders with fetchPriority="high". A second link for the
-  // same URL would only duplicate markup.
+  // No image preload here on purpose: the home avatar's comes from its
+  // fetchPriority="high" (hoistedImages, above). A second link for the same
+  // URL would only duplicate markup.
   const head = [
     // A not-found page names no canonical URL: it is no page's duplicate.
     notFound ? '' : `  <link rel="canonical" href="${esc(url)}" />`,
@@ -174,6 +184,14 @@ function page({
       /(<meta name="viewport"[^>]*>)/,
       (viewport) => `${viewport}\n    ${earlyHints.join('\n    ')}`,
     );
+  }
+  // A route's fonts follow the shared scripts' preloads, so the code the page
+  // needs to start is requested first.
+  if (routeFontPreloads.length) {
+    const head = html.slice(0, html.indexOf('</head>'));
+    const last = [...head.matchAll(/<link rel="modulepreload"[^>]*>/g)].pop();
+    const at = last ? last.index + last[0].length : head.length;
+    html = `${html.slice(0, at)}\n    ${routeFontPreloads.join('\n    ')}${html.slice(at)}`;
   }
   // The template's structured data is a placeholder: every page replaces it,
   // and a not-found page, which describes nothing, drops it.

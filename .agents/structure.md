@@ -25,10 +25,11 @@ API on a single Cloudflare Worker (Workers Static Assets) at `https://hgh.dev`
 │  │  ├─ index.html        Vite entry (meta/OG fallback + pre-paint theme script
 │  │  │                    + chunk-reload recovery script)
 │  │  ├─ vite.config.js    base path, classic-JSX, content plugin,
-│  │  │                    build manifest + react vendor chunk
+│  │  │                    build manifest + preact vendor chunk
 │  │  ├─ src/              browser app code (bundled by Vite) — tree below
 │  │  ├─ public/           served as-is: CNAME (custom domain), assets/
 │  │  ├─ scripts/          Node build tooling (NOT bundled)
+│  │  │  ├─ preact-alias.mjs   react/react-dom → Preact, for Vite and prerender
 │  │  │  ├─ blog-index.mjs     scans content/blogs/**.md → blog index
 │  │  │  ├─ render-post.mjs    post Markdown → finished HTML (marked +
 │  │  │  │                     highlight.js + code/heading/table chrome)
@@ -224,6 +225,11 @@ with `apps/`, `packages/` or `content/`.
 - **Classic JSX, explicit React.** `vite.config.js` uses the classic JSX
   transform (`React.createElement`), so every `.jsx` file imports React itself.
   Do NOT switch to the automatic runtime.
+- **Preact behind React's API.** The code imports `react` and `react-dom`;
+  `scripts/preact-alias.mjs` points both at Preact (via `src/compat/`, which
+  restores React's `getServerSnapshot` and hydrates after the first paint) in
+  the build, the dev server and the prerender. Check new React APIs against
+  `preact/compat`, and keep the browser tests passing: they catch the gaps.
 - **Pages are default exports** wired together in `src/pages/index.js` as lazy
   chunks (`React.lazy`); `main.jsx` preloads the entry route before hydration.
   `prepareRoute()` fetches a destination's code, styles and content together

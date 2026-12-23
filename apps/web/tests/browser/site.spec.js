@@ -15,14 +15,11 @@ const paths = [
   '/blog/welcome/index.html',
 ];
 
-// React tags the nodes it has taken over, which the prerendered HTML cannot
-// carry; image and provider requests need not be idle for that.
+// Preact keeps the tree it has taken over on the root container (`__k`), which
+// the prerendered HTML cannot carry, and hydrates the page in one pass; image
+// and provider requests need not be idle for that.
 const hydrated = (page) =>
-  page.waitForFunction(() =>
-    Object.keys(document.querySelector('.site-footer-build') || {}).some((key) =>
-      key.startsWith('__reactFiber'),
-    ),
-  );
+  page.waitForFunction(() => Boolean(document.getElementById('root')?.__k));
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket('**/api/discord/socket', () => {});

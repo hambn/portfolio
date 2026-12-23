@@ -3,7 +3,18 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_BASE } from './app.mjs';
+import { routeHints } from './shell.mjs';
 import { BASE, dist } from './site.mjs';
+
+// The HTML routes given Early Hints, and the page each one renders.
+const ROUTE_PAGES = {
+  '/': 'home',
+  '/projects/': 'projects',
+  '/blog/': 'blog',
+  '/blog/*': 'blog',
+  '/links/': 'links',
+  '/resume/': 'resume',
+};
 
 /* ── Content-Security-Policy ──
  * Cloudflare and nginx serve the same build-generated HTTP policy.
@@ -56,7 +67,9 @@ export function writeHeaders(template) {
   ].join('; ');
   const headersPath = join(dist, '_headers');
   // Emit Link headers on HTML routes so Cloudflare 103 Early Hints starts
-  // fetching JetBrains Mono + entry/React scripts while the HTML is in flight.
+  // fetching JetBrains Mono + entry/React scripts while the HTML is in flight,
+  // followed by the route's own chunks and fonts: the page cannot hydrate
+  // before its chunk arrives, and this way it is not one round-trip behind.
   const earlyHintLines = [];
   const fontPreloadHref = /<link rel="preload" as="font"[^>]*href="([^"]+)"/.exec(template)?.[1];
   if (fontPreloadHref) {
@@ -68,8 +81,12 @@ export function writeHeaders(template) {
   const earlyHintBlocks = earlyHintLines.length
     ? [
         '',
-        ...['/', '/projects/', '/blog/', '/blog/*', '/links/', '/resume/'].map(
-          (routePath) => `${BASE}${routePath}\n${earlyHintLines.join('\n')}`,
+        ...Object.entries(ROUTE_PAGES).map(([routePath, page]) =>
+          [
+            `${BASE}${routePath}`,
+            ...earlyHintLines,
+            ...routeHints(page).map((link) => `  Link: ${link}`),
+          ].join('\n'),
         ),
         '',
       ].join('\n')

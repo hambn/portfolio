@@ -21,7 +21,7 @@ export default function SearchField({ value, onChange, onFocus, label, placehold
         placeholder={placeholder}
         aria-label={label}
         autoComplete="off"
-        spellCheck={false}
+        spellCheck="false"
         enterKeyHint="search"
         className="search-field-input"
       />

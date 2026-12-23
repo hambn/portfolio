@@ -6,6 +6,7 @@ import { buildBlogIndex } from './scripts/blog-index.mjs';
 import { postMarkdown } from './scripts/post-markdown.mjs';
 import { renderPost } from './scripts/render-post.mjs';
 import './scripts/build-info.mjs';
+import { preactAlias } from './scripts/preact-alias.mjs';
 
 // Editable content lives at the repo root (content/) because the API reads it
 // too. The site serves it at <base>/contents/ exactly as if it sat in public/.
@@ -135,6 +136,7 @@ export default defineConfig(() => {
   return {
     base: process.env.BASE_PATH || '/',
     plugins: [contentPlugin()],
+    resolve: { alias: preactAlias },
     server: { proxy: apiProxy(process.env.API_PROXY_TARGET || 'https://hgh.dev') },
     preview: { proxy: apiProxy(LOCAL_API) },
     build: {
@@ -146,11 +148,13 @@ export default defineConfig(() => {
       modulePreload: { polyfill: false },
       rollupOptions: {
         output: {
-          // React gets its own long-lived chunk: its hash stays stable across app
-          // deploys, so browser/CDN caches keep it instead of refetching.
+          // The UI library (Preact, with the React API it is imported by, see
+          // src/compat) gets its own long-lived chunk: its hash stays stable
+          // across app deploys, so browser/CDN caches keep it instead of
+          // refetching.
           manualChunks(id) {
-            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/')) {
-              return 'react';
+            if (id.includes('/node_modules/preact/') || id.includes('/src/compat/')) {
+              return 'preact';
             }
           },
         },

@@ -450,9 +450,13 @@ test('a host the API cannot reach keeps the section this browser saw last', asyn
   await expect(page.getByText('is not answering')).toHaveCount(0);
 
   // A browser that never saw GitHub's list is told why it is not there.
+  // Cleared from a same-origin page the app is not running on: the list can be
+  // on screen a frame before its effect saves it, and a save still pending on
+  // the projects page would otherwise land after the clear.
+  await page.goto('/robots.txt');
   await page.evaluate(() => localStorage.clear());
   served = 1;
-  await page.reload();
+  await page.goto('/projects/');
   await expect(page.getByRole('link', { name: 'gl-repo' })).toBeVisible();
   await expect(page.getByText('github is not answering right now')).toBeVisible();
   await expect(page.getByRole('link', { name: 'gh-repo' })).toHaveCount(0);

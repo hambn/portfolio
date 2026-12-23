@@ -27,8 +27,8 @@ export default function Intro({ profile }) {
     <React.Fragment>
       <div className="home-hero">
         <div className="home-avatar-wrap">
-          {/* fetchPriority high: this is the home page's LCP candidate, and React
-              hoists a matching <link rel="preload"> into the prerendered <head>. */}
+          {/* fetchPriority high: this is the home page's LCP candidate, and
+              prerender.mjs writes a matching <link rel="preload"> into the head. */}
           <img
             {...introAvatar(profile)}
             alt={profile?.name || ''}
